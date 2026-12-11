@@ -107,7 +107,8 @@ export const api = {
   /* Frota & Manutenção (Google Sheets) */
   manutencao: (forcar = false) => requisicao(`/api/manutencao${forcar ? '?forcar=1' : ''}`),
   prontuario: (placa) => requisicao(`/api/manutencao/prontuario/${encodeURIComponent(placa)}`, { silencioso: true }),
-  categoriasManutencao: (chaves) => requisicao(`/api/manutencao/categoria/${chaves.map(encodeURIComponent).join(',')}`, { silencioso: true }),
+  abasPlanilha: () => requisicao('/api/manutencao/abas', { silencioso: true }),
+  abaPlanilha: (chave) => requisicao(`/api/manutencao/aba/${encodeURIComponent(chave)}`, { silencioso: true }),
   atualizarManutencao: (dados) => requisicao('/api/manutencao/atualizar', { metodo: 'POST', corpo: dados, silencioso: true }),
   importarManutencao: (dados) => requisicao('/api/manutencao/importar', { metodo: 'POST', corpo: dados, silencioso: true }),
   cadastroFrota: () => requisicao('/api/manutencao/cadastro', { silencioso: true }),
@@ -116,7 +117,6 @@ export const api = {
     `/api/manutencao/cadastro/${encodeURIComponent(placa)}/visibilidade`,
     { metodo: 'POST', corpo: { visivel }, silencioso: true },
   ),
-  resumoAnalitico: () => requisicao('/api/manutencao/resumo-analitico', { silencioso: true }),
   demandasManutencao: (placa) => requisicao(`/api/manutencao/demandas${placa ? `?placa=${encodeURIComponent(placa)}` : ''}`, { silencioso: true }),
   saudeFrota: () => requisicao('/api/manutencao/saude-frota', { silencioso: true }),
 

@@ -504,29 +504,14 @@
             <button type="button" class="mtab is-active" data-action="manut-tab" data-tab="dashboard">
               <i class="ph ph-gauge"></i> Dashboard
             </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="oleo">
-              <i class="ph ph-engine"></i> Revisões
-            </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="alinhamento">
-              <i class="ph ph-arrows-left-right"></i> Alinhamento
-            </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="integridade">
-              <i class="ph ph-shield-check"></i> Integridade do Chassi
-            </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="quinta-roda">
-              <i class="ph ph-steering-wheel"></i> Inspeção 5ª Roda
-            </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="carretas">
-              <i class="ph ph-truck-trailer"></i> Carretas
-            </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="sr-tanques">
-              <i class="ph ph-drop-half-bottom"></i> SR-Tanques
-            </button>
+            <span class="mtabs__sep" aria-hidden="true"></span>
+            <!-- Uma aba para cada aba visível da planilha, com o mesmo nome e na mesma ordem (manutencao_abas.js) -->
+            <span class="mtabs__grupo" id="manut-tabs-planilha">
+              <span class="mtab mtab--aviso"><i class="ph ph-spinner-gap"></i> Carregando abas da planilha…</span>
+            </span>
+            <span class="mtabs__sep" aria-hidden="true"></span>
             <button type="button" class="mtab" data-action="manut-tab" data-tab="cadastro">
               <i class="ph ph-identification-badge"></i> Cadastro de Frota
-            </button>
-            <button type="button" class="mtab" data-action="manut-tab" data-tab="resumo">
-              <i class="ph ph-squares-four"></i> Resumo Analítico
             </button>
             <button type="button" class="mtab" data-action="manut-tab" data-tab="agendar">
               <i class="ph ph-calendar-plus"></i> Agendar Demanda
@@ -600,44 +585,8 @@
             </section>
           </div>
 
-          <div class="mtab-painel hidden" id="manut-painel-oleo" data-tab-painel="oleo">
-            <div class="filters" style="margin-bottom:16px">
-              <div class="input-icon filters__search">
-                <i class="ph ph-magnifying-glass"></i>
-                <input type="search" id="manut-busca" class="input" placeholder="Buscar por placa, marca ou modelo...">
-              </div>
-              <select id="manut-filtro-status" class="select select--auto">
-                <option value="">Todos os status</option>
-                <option value="EM DIA">Em dia</option>
-                <option value="PROGRAMAR PARADA">Programar parada</option>
-                <option value="PARAR URGENTE">Parar urgente</option>
-              </select>
-              <button class="icon-btn icon-btn--bordered" data-action="reload-manutencao" aria-label="Atualizar dados" title="Buscar dados mais recentes do Sheets">
-                <i class="ph ph-arrow-clockwise"></i>
-              </button>
-            </div>
-            <div class="mlist" id="manut-lista"></div>
-          </div>
-
-          <div class="mtab-painel hidden" id="manut-painel-alinhamento" data-tab-painel="alinhamento">
-            <div class="mlist" id="manut-cat-alinhamento"></div>
-          </div>
-
-          <div class="mtab-painel hidden" id="manut-painel-integridade" data-tab-painel="integridade">
-            <div class="mlist" id="manut-cat-integridade_chassi"></div>
-          </div>
-
-          <div class="mtab-painel hidden" id="manut-painel-quinta-roda" data-tab-painel="quinta-roda">
-            <div class="mlist" id="manut-cat-quinta_roda"></div>
-          </div>
-
-          <div class="mtab-painel hidden" id="manut-painel-carretas" data-tab-painel="carretas">
-            <div class="mlist" id="manut-cat-preventiva_carretas"></div>
-          </div>
-
-          <div class="mtab-painel hidden" id="manut-painel-sr-tanques" data-tab-painel="sr-tanques">
-            <div class="mlist" id="manut-cat-sr_tanques"></div>
-          </div>
+          <!-- Painel único das abas da planilha: redesenhado a cada aba aberta (manutencao_abas.js) -->
+          <div class="mtab-painel hidden" id="manut-painel-planilha" data-tab-painel="planilha"></div>
 
           <div class="mtab-painel hidden" id="manut-painel-cadastro" data-tab-painel="cadastro">
             <div class="filters" style="margin-bottom:16px">
@@ -671,25 +620,6 @@
               <button type="button" class="icon-btn icon-btn--bordered" data-action="cadastro-pagina" data-delta="-1" aria-label="Página anterior"><i class="ph ph-caret-left"></i></button>
               <span id="cadastro-pagina-info"></span>
               <button type="button" class="icon-btn icon-btn--bordered" data-action="cadastro-pagina" data-delta="1" aria-label="Próxima página"><i class="ph ph-caret-right"></i></button>
-            </div>
-          </div>
-
-          <div class="mtab-painel hidden" id="manut-painel-resumo" data-tab-painel="resumo">
-            <div class="filters" style="margin-bottom:16px">
-              <div class="input-icon filters__search">
-                <i class="ph ph-magnifying-glass"></i>
-                <input type="search" id="resumo-busca" class="input" placeholder="Buscar por placa, marca ou modelo...">
-              </div>
-            </div>
-            <div class="data-table-wrap">
-              <table class="data-table data-table--matrix">
-                <thead>
-                  <tr>
-                    <th>Placa</th><th>Revisão</th><th>5ª Roda</th><th>Integridade</th><th>SR - Tanques</th><th>No Pátio</th>
-                  </tr>
-                </thead>
-                <tbody id="resumo-tabela-corpo"></tbody>
-              </table>
             </div>
           </div>
 

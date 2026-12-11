@@ -36,17 +36,20 @@ import {
   carregarSetoresParaCadastro, alternarSetorUsuario,
 } from './admin.js';
 import {
-  renderManutencao, filtrarManutencao, alternarCardManutencao, abrirProntuario,
+  renderManutencao, alternarCardManutencao, abrirProntuario,
   trocarAbaManutencao, abrirImportarManutencao, enviarArquivoManutencao,
   editarCampoManutencao, salvarCampoManutencao, cancelarEdicaoManutencao,
   filtrarCadastro, mudarPaginaCadastro, abrirNovoVeiculo, selecionarTipoCadastro,
-  salvarNovoVeiculo, filtrarResumoAnalitico, usarValorAtualConflito, sobrescreverConflito,
+  salvarNovoVeiculo, usarValorAtualConflito, sobrescreverConflito,
   filtrarSugestoesPlaca, navegarSugestaoPlaca, confirmarSugestaoAtiva,
   filtrarDemandas, garantirProjetoAgendaManutencao, aplicarFiltroTipoFrota,
 } from './manutencao.js';
 import {
   abrirDetalheSaude, abrirDetalheFrente, fecharDetalheManutencao, filtrarStatusDetalhe, mostrarMaisDetalhe,
 } from './manutencao_detalhe.js';
+import {
+  filtrarStatusPlanilha, filtrarTipoPlanilha, ordenarPlanilha, mostrarMaisPlanilha,
+} from './manutencao_abas.js';
 
 /* ============================================================
    VIEWS
@@ -150,6 +153,10 @@ const acoes = {
   'manut-detalhe-voltar': fecharDetalheManutencao,
   'manut-detalhe-chip': (alvo) => filtrarStatusDetalhe(alvo.dataset.chave),
   'manut-detalhe-mais': mostrarMaisDetalhe,
+  'maba-filtro-status': (alvo) => filtrarStatusPlanilha(alvo.dataset.chave),
+  'maba-filtro-tipo': (alvo) => filtrarTipoPlanilha(alvo.dataset.tipo),
+  'maba-ordenar': (alvo) => ordenarPlanilha(alvo.dataset.coluna),
+  'maba-mais': mostrarMaisPlanilha,
   'abrir-importar-manutencao': abrirImportarManutencao,
   'editar-manut-campo': (alvo) => editarCampoManutencao(alvo.dataset.cod, alvo.dataset.campo),
   'salvar-manut-campo': (alvo) => salvarCampoManutencao(alvo.dataset.cod, alvo.dataset.campo),
@@ -226,10 +233,7 @@ function ligarCampos() {
   el('tarefa-anexo')?.addEventListener('change', enviarAnexo);
   el('tarefa-dependencias-busca')?.addEventListener('input', debounce(filtrarDependencias, 120));
   el('dash-setor')?.addEventListener('change', mudarSetorDashboard);
-  el('manut-busca')?.addEventListener('input', debounce(filtrarManutencao, 150));
-  el('manut-filtro-status')?.addEventListener('change', filtrarManutencao);
   el('cadastro-busca')?.addEventListener('input', debounce(filtrarCadastro, 150));
-  el('resumo-busca')?.addEventListener('input', debounce(filtrarResumoAnalitico, 150));
   el('prontuario-busca')?.addEventListener('input', debounce(filtrarSugestoesPlaca, 180));
   el('prontuario-busca')?.addEventListener('keydown', (evento) => {
     if (evento.key === 'Enter') {

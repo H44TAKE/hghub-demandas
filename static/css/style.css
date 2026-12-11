@@ -5479,3 +5479,206 @@ html, body, .app, .main { overflow: clip; }
 
 .mgrupo-titulo { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 15px; }
 .mgrupo-titulo:first-child { margin-top: 0; }
+
+/* ============================================================
+   Abas da planilha (Manutenção) - manutencao_abas.js
+   Uma aba no app para cada aba visível do .xlsx: topo com o nome real da
+   aba, resumo por status, filtros e uma tabela fiel às colunas.
+   ============================================================ */
+.mtabs__grupo {
+  display: contents;
+}
+
+.mtabs__sep {
+  flex: none;
+  width: 1px;
+  margin: 9px 6px;
+  background: var(--border);
+}
+
+.mtab--aviso {
+  color: var(--text-3);
+  font-weight: 500;
+  cursor: default;
+}
+
+.maba {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.maba-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.maba-topo__texto {
+  min-width: 0;
+}
+
+.maba-topo__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 640;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.maba-topo__titulo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.maba-topo__titulo i {
+  color: var(--brand);
+  font-size: 22px;
+}
+
+.maba-topo__desc {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.mdet-kpis.maba-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.maba-tabela-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.maba-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.maba-barra__busca {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.maba-barra__conta {
+  font-size: 12.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.maba-filtros {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.maba-filtros__sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+.maba-tabela td.num {
+  text-align: right;
+}
+
+.maba-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+
+.maba-th i {
+  font-size: 12px;
+  opacity: 0.45;
+}
+
+.maba-th:hover,
+th[aria-sort="ascending"] .maba-th,
+th[aria-sort="descending"] .maba-th {
+  color: var(--text);
+}
+
+th[aria-sort="ascending"] .maba-th i,
+th[aria-sort="descending"] .maba-th i {
+  opacity: 1;
+  color: var(--brand);
+}
+
+.maba-texto {
+  display: inline-block;
+  max-width: 280px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.maba-atencao {
+  color: var(--gold-ink);
+  font-weight: 600;
+}
+
+.maba-tabela tr.is-aberta td {
+  background: var(--surface-hover);
+}
+
+.maba-detalhe > td {
+  padding: 0 !important;
+  background: var(--surface-2);
+  white-space: normal;
+}
+
+.maba-detalhe__corpo {
+  padding: 14px 16px 16px;
+}
+
+.maba-revisao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 980px;
+}
+
+.maba-revisao > .btn {
+  align-self: flex-start;
+}
+
+.maba-revisao__itens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+
+@media (max-width: 900px) {
+  .mdet-kpis.maba-kpis,
+  .maba-revisao__itens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .maba-revisao__itens {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

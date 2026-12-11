@@ -11,6 +11,7 @@ const FASES_ATIVAS = new Set(['verificando', 'baixando', 'aplicando']);
 let estado = null;
 let temporizador = null;
 let lembreteDispensado = false;
+let avisouInstalacao = false;
 
 const requisicao = (caminho, metodo = 'GET') => api.atualizacao(caminho, metodo);
 
@@ -79,6 +80,11 @@ async function atualizarEstado() {
   }
   atualizarAviso();
   desenhar();
+  if (estado.fase === 'aplicando' && !avisouInstalacao) {
+    // Instalação automática ao abrir: avisa antes de o sistema fechar e reabrir sozinho.
+    avisouInstalacao = true;
+    toast('Atualizando o sistema', `Instalando a versão ${estado.versao_nova}. O sistema vai fechar e abrir de novo sozinho.`, 'info');
+  }
   clearTimeout(temporizador);
   const modalAberto = !el('modal-atualizacoes')?.classList.contains('hidden');
   if (FASES_ATIVAS.has(estado.fase) || (modalAberto && estado.fase === 'baixando')) {
@@ -90,6 +96,8 @@ export async function iniciarAtualizacoes() {
   // Espera o servidor fazer a 1ª verificação (acontece em segundo plano ~8 s depois de abrir).
   await atualizarEstado();
   setInterval(atualizarEstado, 5 * 60 * 1000);
+  // A verificação automática roda ~8 s depois de abrir: olha de novo logo depois para acompanhar o download e a instalação.
+  [12_000, 30_000].forEach((ms) => setTimeout(atualizarEstado, ms));
   try {
     const { novidade } = await requisicao('/novidade');
     if (novidade) toast('Atualização concluída', `O sistema foi atualizado da versão ${novidade.de} para a ${novidade.para}.`, 'success');

@@ -16,6 +16,10 @@ import {
 import {
   configurarDetalheManutencao, atualizarDetalheManutencao, fecharDetalheManutencao, detalheManutencaoAberto,
 } from './manutencao_detalhe.js';
+import {
+  configurarAbasPlanilha, carregarBotoesAbasPlanilha, abrirAbaPlanilha, abaPlanilhaAtiva,
+  atualizarTabelaPlanilha, invalidarAbasPlanilha,
+} from './manutencao_abas.js';
 
 const ROTULOS_ITEM = {
   revisao: { titulo: 'Próxima revisão', icone: 'ph-wrench' },
@@ -157,41 +161,60 @@ function statusProximaRevisao(v) {
   return v.revisao?.status ?? null;
 }
 
-function cardVeiculo(v) {
-  const aberto = expandidos.has(v.cod);
-  const subtitulo = [v.marca, v.modelo, v.ano_fab].filter(Boolean).join(' · ');
-  const status = statusProximaRevisao(v);
-
+/** Campos editáveis de um veículo da aba "Revisões e óleo": abrem logo abaixo da linha da tabela
+ * quando a pessoa clica nela (ver `manutencao_abas.js`). */
+function corpoVeiculo(v) {
+  if (!v) return '';
   return `
-    <article class="mcard">
-      <button type="button" class="mcard__head" data-action="toggle-manut-card" data-cod="${escapar(v.cod)}">
-        <span class="mcard__dot mcard__dot--${corDoStatus(status)}"></span>
-        <div class="mcard__id">
-          <strong>${escapar(v.placa)}</strong>
-          <span>${escapar(subtitulo)}</span>
-        </div>
-        <div class="mcard__km">
-          <span class="num">${v.km_atual != null ? formatarKm(v.km_atual) : '—'}</span>
-          <span class="mcard__km-label">km atual</span>
-        </div>
-        <span class="badge ${badgeDoStatus(status)}"><i class="ph ${iconeDoStatus(status)}"></i>${rotuloStatus(status)}</span>
-        <i class="ph ph-caret-down mcard__caret ${aberto ? 'is-open' : ''}"></i>
-      </button>
-      <div class="mcard__body ${aberto ? '' : 'hidden'}">
-        ${campoEditavel({
-          cod: v.cod, campo: 'km_atual', rotulo: 'KM atual', icone: 'ph-gauge',
-          valorAtual: v.km_atual, tipo: 'numero', formatador: (n) => `${formatarKm(n)} km`,
-        })}
+    <div class="maba-revisao">
+      ${campoEditavel({
+        cod: v.cod, campo: 'km_atual', rotulo: 'KM atual', icone: 'ph-gauge',
+        valorAtual: v.km_atual, tipo: 'numero', formatador: (n) => `${formatarKm(n)} km`,
+      })}
+      <div class="maba-revisao__itens">
         ${linhaItem('revisao', v.revisao, v.km_atual, v.cod)}
         ${linhaItem('oleo_motor', v.oleo_motor, v.km_atual, v.cod)}
         ${linhaItem('oleo_cambio', v.oleo_cambio, v.km_atual, v.cod)}
         ${linhaItem('oleo_diferencial', v.oleo_diferencial, v.km_atual, v.cod)}
-        ${v.observacoes ? `<p class="field__hint"><i class="ph ph-note"></i> ${escapar(v.observacoes)}</p>` : ''}
-        <button type="button" class="btn btn--secondary btn--block" data-action="abrir-prontuario" data-placa="${escapar(v.placa)}">
-          <i class="ph ph-file-text"></i> Ver prontuário completo
-        </button>
       </div>
-    </article>`;
+      ${v.observacoes ? `<p class="field__hint"><i class="ph ph-note"></i> ${escapar(v.observacoes)}</p>` : ''}
+      <button type="button" class="btn btn--secondary" data-action="abrir-prontuario" data-placa="${escapar(v.placa)}">
+        <i class="ph ph-file-text"></i> Ver prontuário completo
+      </button>
+    </div>`;
+}
+
+/** Espelho de `linha_revisao` (backend/manutencao_abas.py): monta a linha da tabela a partir do
+ * veículo em memória, para uma edição feita no app aparecer na hora, sem baixar a planilha de novo. */
+function linhaRevisaoLocal(v) {
+  const revisao = v.revisao || {};
+  const status = statusProximaRevisao(v);
+  const placa = (v.placa || '').trim().toUpperCase();
+  return {
+    placa,
+    cod: v.cod,
+    tipo: 'Cavalo',
+    status,
+    valores: {
+      cod: v.cod,
+      placa,
+      marca: v.marca,
+      modelo: v.modelo,
+      ano: v.ano_fab != null ? Math.trunc(v.ano_fab) : null,
+      km_atual: v.km_atual,
+      revisao_ultima_data: revisao.ultima_data ?? null,
+      revisao_ultima_km: revisao.ultima_km ?? null,
+      revisao_proxima_km: revisao.proxima_km ?? null,
+      revisao_km_falta: revisao.km_falta ?? null,
+      status,
+      oleo_motor: v.oleo_motor?.status ?? null,
+      oleo_cambio: v.oleo_cambio?.status ?? null,
+      oleo_diferencial: v.oleo_diferencial?.status ?? null,
+      media_km_mes: v.media_km_mes ?? null,
+      centro_custo: v.centro_custo ?? null,
+      observacoes: v.observacoes ?? null,
+    },
+  };
 }
 
 /* ---------- Dashboard Geral da Frota (KPIs + gráficos, cruzando TODAS as
@@ -544,43 +567,19 @@ function renderGraficoProximas(metricas) {
   });
 }
 
-/* ---------- Filtro local (busca + status) ---------- */
-function veiculosFiltrados() {
-  const busca = (valor('manut-busca') || '').toLowerCase();
-  const status = valor('manut-filtro-status');
-
-  return veiculos.filter((v) => {
-    if (status && statusProximaRevisao(v) !== status) return false;
-    if (!busca) return true;
-    const alvo = [v.placa, v.marca, v.modelo, v.cod].filter(Boolean).join(' ').toLowerCase();
-    return alvo.includes(busca);
-  });
-}
-
+/** Redesenha a tabela de "Revisões e óleo" (se for a aba aberta) - chamado depois de abrir uma
+ * linha, entrar/sair da edição de um campo ou salvar. */
 function renderLista() {
-  const container = el('manut-lista');
-  if (!container) return;
-
-  const filtrados = veiculosFiltrados();
-
-  container.innerHTML = filtrados.length
-    ? filtrados
-      .slice()
-      .sort((a, b) => {
-        const ordem = { 'PARAR URGENTE': 0, 'PROGRAMAR PARADA': 1, 'EM DIA': 2 };
-        return (ordem[statusProximaRevisao(a)] ?? 3) - (ordem[statusProximaRevisao(b)] ?? 3);
-      })
-      .map(cardVeiculo).join('')
-    : `<div class="card empty">
-         <div class="empty__icon"><i class="ph ph-magnifying-glass"></i></div>
-         <p class="empty__title">Nenhum veículo encontrado</p>
-         <p class="empty__text">Ajuste a busca ou o filtro de status.</p>
-       </div>`;
+  if (abaPlanilhaAtiva() === 'revisoes' && !el('manut-painel-planilha')?.classList.contains('hidden')) {
+    atualizarTabelaPlanilha();
+  }
 }
 
-export function filtrarManutencao() {
-  renderLista();
-}
+configurarAbasPlanilha({
+  linhasRevisoes: () => (veiculos.length ? veiculos.map(linhaRevisaoLocal) : null),
+  detalheRevisao: (cod) => corpoVeiculo(veiculos.find((v) => v.cod === cod)),
+  revisaoAberta: (cod) => expandidos.has(cod),
+});
 
 export function alternarCardManutencao(cod) {
   if (expandidos.has(cod)) expandidos.delete(cod); else expandidos.add(cod);
@@ -738,21 +737,11 @@ document.addEventListener('keydown', (evento) => {
 });
 
 /* ==========================================================
- * Sub-navegação (Dashboard / Motor e Óleo / Alinhamento / Chassi & 5ª Roda /
- * Carretas) - materializa as demais categorias do Prontuário como tabelas com
- * a frota inteira (uma placa por linha), em vez de uma placa de cada vez.
- * Cada aba de categoria é buscada e cacheada só na primeira vez que é aberta.
+ * Sub-navegação: Dashboard, uma aba para cada aba visível da planilha
+ * (manutencao_abas.js, painel único `manut-painel-planilha`) e as abas criadas
+ * pelo app (Cadastro de Frota, Agendar Demanda).
  * ========================================================== */
-const ABAS_CATEGORIA = {
-  alinhamento: [{ chave: 'alinhamento', container: 'manut-cat-alinhamento' }],
-  integridade: [{ chave: 'integridade_chassi', container: 'manut-cat-integridade_chassi' }],
-  'quinta-roda': [{ chave: 'quinta_roda', container: 'manut-cat-quinta_roda' }],
-  carretas: [
-    { chave: 'preventiva_carretas', container: 'manut-cat-preventiva_carretas' },
-  ],
-  'sr-tanques': [{ chave: 'sr_tanques', container: 'manut-cat-sr_tanques' }],
-};
-const abasCarregadas = new Set();
+const abasCarregadas = new Set(); // só as abas do app (cadastro, agendar): as da planilha têm cache próprio
 
 /** SR-Tanques é uma categoria só-por-tempo, sem barra de progresso (regra dos
  * 180 dias - ver `_calcular_sr_tanques` no backend): o corpo do card mostra
@@ -773,124 +762,20 @@ function corpoSrTanques(item) {
     </div>`;
 }
 
-function cardCategoriaLinha(chave, linha) {
-  const subtitulo = [linha.marca, linha.modelo, linha.tipo].filter(Boolean).join(' · ') || '—';
-  const item = linha.item;
+const CARREGADORES_ABA_EXTRA = { cadastro: carregarCadastroFrota, agendar: carregarDemandas };
+const PAINEIS_MANUTENCAO = ['dashboard', 'planilha', 'cadastro', 'agendar'];
+let abaManutencaoAtual = 'dashboard';
 
-  if (chave === 'sr_tanques') {
-    return `
-      <article class="mcard">
-        <div class="mcard__head">
-          <span class="mcard__dot mcard__dot--${corDoStatus(item.status)}"></span>
-          <div class="mcard__id">
-            <strong>${escapar(linha.placa)}</strong>
-            <span>${escapar(subtitulo)}</span>
-          </div>
-          <span class="badge ${badgeDoStatus(item.status)}"><i class="ph ${iconeDoStatus(item.status)}"></i>${rotuloStatus(item.status)}</span>
-        </div>
-        <div class="mcard__body">${corpoSrTanques(item)}</div>
-      </article>`;
-  }
-
-  const status = item.status;
-  const corpo = linhaCategoria(chave === 'alinhamento' ? 'Semestral (180 dias)' : 'Por tempo', 'ph-calendar', item);
-
-  return `
-    <article class="mcard">
-      <div class="mcard__head">
-        <span class="mcard__dot mcard__dot--${corDoStatus(status)}"></span>
-        <div class="mcard__id">
-          <strong>${escapar(linha.placa)}</strong>
-          <span>${escapar(subtitulo)}</span>
-        </div>
-        <span class="badge ${badgeDoStatus(status)}"><i class="ph ${iconeDoStatus(status)}"></i>${rotuloStatus(status)}</span>
-      </div>
-      <div class="mcard__body">${corpo}</div>
-    </article>`;
-}
-
-function renderizarCategoriaNoContainer(chave, containerId, linhas) {
-  const container = el(containerId);
-  if (!container) return;
-
-  if (!linhas.length) {
-    container.innerHTML = `<div class="card empty">
-      <div class="empty__icon"><i class="ph ph-file-dashed"></i></div>
-      <p class="empty__title">Nenhum dado encontrado</p>
-      <p class="empty__text">Essa categoria não aparece em nenhum veículo no momento.</p>
-    </div>`;
-    return;
-  }
-
-  const ordem = { 'PARAR URGENTE': 0, 'PROGRAMAR PARADA': 1, 'EM DIA': 2 };
-  const ordenar = (lista) => lista.slice().sort((x, y) => (ordem[x.item.status] ?? 3) - (ordem[y.item.status] ?? 3))
-    .map((linha) => cardCategoriaLinha(chave, linha)).join('');
-  if (chave === 'alinhamento') {
-    // Cavalos e Carretas separados (tudo semestral)
-    const grupo = (titulo, icone, lista) => (lista.length
-      ? `<h3 class="mgrupo-titulo"><i class="ph ${icone}"></i> ${titulo} <span class="badge badge--neutral num">${lista.length}</span></h3>${ordenar(lista)}` : '');
-    const carretas = linhas.filter((l) => (l.tipo || l.item.tipo) === 'Carreta');
-    const cavalos = linhas.filter((l) => (l.tipo || l.item.tipo) !== 'Carreta');
-    container.innerHTML = grupo('Cavalos', 'ph-truck', cavalos) + grupo('Carretas', 'ph-package', carretas);
-    return;
-  }
-  container.innerHTML = ordenar(linhas);
-}
-
-/** Busca TODAS as categorias de uma aba numa ÚNICA chamada (o backend monta o
- * Prontuário só uma vez e fatia por categoria) - antes, uma aba com N
- * categorias (ex.: "Carretas" = 3) disparava N chamadas caras e concorrentes,
- * cada uma remontando o Prontuário inteiro do zero. */
-async function carregarCategoriasDaAba(aba) {
-  const config = ABAS_CATEGORIA[aba];
-  if (!config) return;
-
-  config.forEach(({ container }) => {
-    const el_ = el(container);
-    if (el_) el_.innerHTML = esqueleto(3, 88);
-  });
-
-  const chaves = config.map((c) => c.chave);
-  try {
-    const resposta = await api.categoriasManutencao(chaves);
-    if (resposta.configurado === false) {
-      config.forEach(({ container }) => {
-        const el_ = el(container);
-        if (el_) {
-          el_.innerHTML = `<div class="card empty">
-            <div class="empty__icon"><i class="ph ph-plug"></i></div>
-            <p class="empty__title">Integração ainda não configurada</p>
-            <p class="empty__text">${escapar(resposta.mensagem || '')}</p>
-          </div>`;
-        }
-      });
-      return;
-    }
-    const categorias = resposta.categorias || {};
-    config.forEach(({ chave, container }) => renderizarCategoriaNoContainer(chave, container, categorias[chave] || []));
-  } catch (erro) {
-    config.forEach(({ container }) => {
-      const el_ = el(container);
-      if (el_) {
-        el_.innerHTML = `<div class="card empty">
-          <p class="empty__title">Não foi possível carregar esses dados agora.</p>
-        </div>`;
-      }
-    });
-  }
-}
-
-const CARREGADORES_ABA_EXTRA = { cadastro: carregarCadastroFrota, resumo: carregarResumoAnalitico, agendar: carregarDemandas };
-
+/** `aba` é 'dashboard', 'cadastro', 'agendar' ou 'planilha:<chave da aba da planilha>'. */
 export function trocarAbaManutencao(aba) {
+  abaManutencaoAtual = aba;
   qsa('.mtab', el('manut-tabs')).forEach((botao) => botao.classList.toggle('is-active', botao.dataset.tab === aba));
-  ['dashboard', 'oleo', 'alinhamento', 'integridade', 'quinta-roda', 'carretas', 'sr-tanques', 'cadastro', 'resumo', 'agendar'].forEach((nome) => {
-    mostrar(`manut-painel-${nome}`, nome === aba);
-  });
+  const ehPlanilha = aba.startsWith('planilha:');
+  PAINEIS_MANUTENCAO.forEach((nome) => mostrar(`manut-painel-${nome}`, ehPlanilha ? nome === 'planilha' : nome === aba));
 
-  if (ABAS_CATEGORIA[aba] && !abasCarregadas.has(aba)) {
-    abasCarregadas.add(aba);
-    carregarCategoriasDaAba(aba);
+  if (ehPlanilha) {
+    abrirAbaPlanilha(aba.slice('planilha:'.length));
+    return;
   }
   if (CARREGADORES_ABA_EXTRA[aba] && !abasCarregadas.has(aba)) {
     abasCarregadas.add(aba);
@@ -1177,72 +1062,6 @@ export async function salvarNovoVeiculo() {
   }
 }
 
-/* ==========================================================
- * Resumo Analítico — "Painel de Guerra": matriz Placa × categoria com badges
- * coloridos, recriando (melhor) a aba RESUMO ANALITICO original. Somente
- * leitura: toda coluna vem de dados já cruzados por `montar_prontuario_frota`
- * (pior status entre tempo e km, não só tempo como a fórmula original) ou de
- * 2 campos manuais lidos direto da aba - ver backend/manutencao.py.
- * ========================================================== */
-let resumoLinhas = [];
-
-function badgeSimNao(valorBooleano) {
-  return valorBooleano
-    ? '<span class="badge badge--green"><i class="ph ph-check-circle"></i>Sim</span>'
-    : '<span class="badge badge--neutral">Não</span>';
-}
-
-function celulaStatusMatriz(status) {
-  if (!status) return '<span class="badge badge--neutral">—</span>';
-  return `<span class="badge ${badgeDoStatus(status)}"><i class="ph ${iconeDoStatus(status)}"></i>${rotuloStatus(status)}</span>`;
-}
-
-function resumoFiltrados() {
-  const busca = (valor('resumo-busca') || '').toLowerCase();
-  if (!busca) return resumoLinhas;
-  return resumoLinhas.filter((l) => [l.placa, l.marca, l.modelo].filter(Boolean).join(' ').toLowerCase().includes(busca));
-}
-
-function renderTabelaResumo() {
-  const corpo = el('resumo-tabela-corpo');
-  if (!corpo) return;
-  const filtradas = resumoFiltrados();
-  corpo.innerHTML = filtradas.length
-    ? filtradas.map((l) => `
-      <tr>
-        <td>
-          <strong>${escapar(l.placa)}</strong>
-          <div class="text-muted">${escapar([l.marca, l.modelo].filter(Boolean).join(' · ') || '—')}</div>
-        </td>
-        <td>${celulaStatusMatriz(l.revisao)}</td>
-        <td>${celulaStatusMatriz(l.quinta_roda)}</td>
-        <td>${celulaStatusMatriz(l.integridade)}</td>
-        <td>${celulaStatusMatriz(l.sr_tanques)}</td>
-        <td>${badgeSimNao(l.no_patio)}</td>
-      </tr>`).join('')
-    : '<tr><td colspan="6">Nenhum veículo encontrado.</td></tr>';
-}
-
-export function filtrarResumoAnalitico() {
-  renderTabelaResumo();
-}
-
-function carregarResumoAnalitico() {
-  const corpo = el('resumo-tabela-corpo');
-  if (corpo) corpo.innerHTML = `<tr><td colspan="6">${esqueleto(1, 20)}</td></tr>`;
-
-  api.resumoAnalitico().then((resposta) => {
-    if (resposta.configurado === false) {
-      if (corpo) corpo.innerHTML = `<tr><td colspan="6">${escapar(resposta.mensagem || 'Integração ainda não configurada.')}</td></tr>`;
-      return;
-    }
-    resumoLinhas = resposta.linhas || [];
-    renderTabelaResumo();
-  }).catch(() => {
-    if (corpo) corpo.innerHTML = '<tr><td colspan="6">Não foi possível carregar o resumo analítico agora.</td></tr>';
-  });
-}
-
 /* ---------- Busca inteligente de placa (autocomplete compartilhado) ----------
  * Usado tanto por "Agendar Demanda" (abaixo) quanto pelo Prontuário (mais
  * adiante no arquivo) - por isso vive antes dos dois, em vez de dentro de
@@ -1459,12 +1278,15 @@ export function garantirProjetoAgendaManutencao() {
 // guarda a planilha por esse mesmo tempo antes de conferir o Drive de novo).
 const VALIDADE_DADOS_MS = 5 * 60 * 1000;
 let dadosCarregadosEm = 0;
+let jaBuscouNestaAbertura = false; // a 1ª entrada em Manutenção depois de abrir o app sempre traz a planilha mais recente
 
 /** Marca os dados da tela como velhos: a próxima entrada em Manutenção busca tudo de novo.
  * Chamar depois de qualquer gravação na planilha. */
 function invalidarDadosManutencao() {
   dadosCarregadosEm = 0;
   abasCarregadas.clear();
+  // "Revisões e óleo" fica: as linhas dela vêm da lista em memória, que acabou de receber o valor salvo.
+  invalidarAbasPlanilha({ manterLista: true, manterAba: 'revisoes' });
 }
 
 export async function renderManutencao(forcar) {
@@ -1479,18 +1301,18 @@ export async function renderManutencao(forcar) {
     naoConfigurado?.classList.add('hidden');
     if (!detalheManutencaoAberto()) conteudo?.classList.remove('hidden');
     renderDashboardSaudeFrota(); // só redesenha com o que já está na memória (gráficos após a tela reaparecer)
+    carregarBotoesAbasPlanilha(abaManutencaoAtual);
     return;
   }
 
-  const container = el('manut-lista');
-  if (container && !container.children.length) {
-    container.innerHTML = esqueleto(4, 88);
-  }
   naoConfigurado?.classList.add('hidden');
-  abasCarregadas.clear(); // dados novos: as abas de categoria também precisam vir frescas na próxima visita
+  abasCarregadas.clear(); // dados novos: as abas também precisam vir frescas na próxima visita
+  invalidarAbasPlanilha();
 
   try {
-    const resposta = await api.manutencao(forcar === true);
+    // Na 1ª vez depois de abrir o app, pede a planilha fresca ao Drive (não vale o cache de 5 minutos).
+    const resposta = await api.manutencao(forcar === true || !jaBuscouNestaAbertura);
+    jaBuscouNestaAbertura = true;
     veiculos = resposta.veiculos || [];
 
     if (resposta.configurado === false) {
@@ -1505,15 +1327,13 @@ export async function renderManutencao(forcar) {
     dadosCarregadosEm = Date.now();
     if (!detalheManutencaoAberto()) conteudo?.classList.remove('hidden');
     modificadoEmAtual = resposta.modificado_em || null;
-    renderLista();
     carregarSaudeFrota();
+    carregarBotoesAbasPlanilha(abaManutencaoAtual);
+    // Se uma aba da planilha estava aberta (ex.: botão "atualizar" dentro dela), recarrega com os dados novos.
+    if (abaManutencaoAtual.startsWith('planilha:')) abrirAbaPlanilha(abaManutencaoAtual.slice('planilha:'.length));
   } catch (erro) {
     dadosCarregadosEm = 0;
-    if (container) {
-      container.innerHTML = `<div class="card empty">
-        <p class="empty__title">Não foi possível carregar os dados de manutenção.</p>
-      </div>`;
-    }
+    toast('Não foi possível carregar a Manutenção', erro.message || 'Tente atualizar em instantes.', 'error');
   }
 }
 
@@ -1716,6 +1536,9 @@ function renderizarProntuario(dados, listaDemandas) {
         <strong>${escapar(dados.placa)}</strong>
         <span>${subtitulo ? escapar(subtitulo) : 'Sem cadastro completo nesta placa'}</span>
       </div>
+      ${dados.logistica?.liberado
+        ? `<span class="badge badge--green" title="Coluna LIBERADO do RESUMO ANALITICO"><i class="ph ph-check-circle"></i>Liberado${dados.logistica.data_liberacao ? ` em ${dataBRSimples(dados.logistica.data_liberacao)}` : ''}</span>`
+        : ''}
       <span class="badge ${badgeDoStatus(dados.status_geral)}"><i class="ph ${iconeDoStatus(dados.status_geral)}"></i>${rotuloStatus(dados.status_geral)}</span>
     </div>
     <div class="prontuario__lista">${corpo}</div>`;

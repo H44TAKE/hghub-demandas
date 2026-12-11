@@ -578,3 +578,47 @@ def test_ferramentas_de_publicacao_geram_manifesto_aceito_pelo_app(servidor, cha
     assert m.versao == "1.0.1" and m.sha256 == manifesto["instalador"]["sha256"] and m.notas == ["Novidade A"]
     with pytest.raises(SystemExit):
         T.montar_manifesto("1.0.1", tmp_path / "Outro.exe", REPO, [])
+
+
+# ------------------------------------------------------------------------------- instalar sozinho ao abrir
+def test_ao_abrir_baixa_e_instala_sozinho(servidor, chave, pasta):
+    publicar(servidor, chave)
+    at, chamadas, encerrou = novo(servidor, chave, pasta)
+    at.atualizar_ao_abrir()
+    assert chamadas == [os.path.join(pasta, "updates", "1.0.1", "HGhub-Setup-1.0.1.exe")] and encerrou == [1]
+
+
+def test_ao_abrir_sem_versao_nova_nao_faz_nada(servidor, chave, pasta):
+    publicar(servidor, chave, versao="1.0.0")
+    at, chamadas, encerrou = novo(servidor, chave, pasta)
+    at.atualizar_ao_abrir()
+    assert chamadas == [] and encerrou == [] and at.estado()["fase"] == "atualizado"
+
+
+def test_ao_abrir_nao_repete_versao_que_ja_falhou_ao_instalar(servidor, chave, pasta):
+    publicar(servidor, chave)
+    at, chamadas, _ = novo(servidor, chave, pasta)
+    at.verificar(manual=True)
+    baixar_ate_o_fim(at)
+    at.aplicar()                                                        # instalador "nao concluiu": app reabre na 1.0.0
+    chamadas.clear()
+    antiga, chamadas2, encerrou2 = novo(servidor, chave, pasta)
+    antiga.registrar_inicio_do_app()                                     # grava falhou_instalacao
+    antiga.atualizar_ao_abrir()
+    assert chamadas2 == [] and encerrou2 == []                           # nao entra em ciclo de reinstalacao
+    assert antiga.estado()["fase"] == "pronta"                           # continua pronta: a pessoa ainda pode instalar manualmente
+
+
+def test_ao_abrir_nao_instala_enquanto_a_versao_recem_instalada_nao_se_confirma(servidor, chave, pasta):
+    publicar(servidor, chave, versao="1.0.1")
+    at, _, _ = novo(servidor, chave, pasta)
+    at.verificar(manual=True)
+    baixar_ate_o_fim(at)
+    at.aplicar()
+    nova = A.Atualizador(cfg_de(servidor, chave), versao_instalada="1.0.1", pasta=pasta)
+    nova.registrar_inicio_do_app()                                       # aguardando_confirmacao
+    publicar(servidor, chave, versao="1.0.2")
+    chamadas = []
+    nova._executar = lambda caminho: chamadas.append(caminho)
+    nova.atualizar_ao_abrir()
+    assert chamadas == []

@@ -640,18 +640,54 @@ class Atualizador:
             return {"de": est.get("versao_anterior"), "para": est.get("versao_nova")}
         return None
 
+    # ------------------------------------------------------------- atualizar sozinho ao abrir
+    def _pode_instalar_sozinho(self):
+        """Nao instala sozinho quando isso pode virar um ciclo: a mesma versao ja falhou ao instalar ou foi
+        revertida, ou a versao anterior ainda esta na janela de confirmacao (acabou de ser instalada)."""
+        est = _ler_json(self.arq_estado_update, {})
+        status, nova = est.get("status"), est.get("versao_nova")
+        if status == "aguardando_confirmacao":
+            return False
+        if status in ("falhou_instalacao", "revertendo", "revertida") and self._manifesto is not None \
+                and nova == self._manifesto.versao:
+            return False
+        return True
+
+    def atualizar_ao_abrir(self, limite_download=900):
+        """Chamado UMA vez, logo depois de abrir o app: verifica (sem esperar o intervalo de 6 h), baixa e INSTALA a
+        versao nova sem ninguem clicar. O instalador fecha e reabre o app sozinho; os dados nao sao tocados.
+        Nunca levanta: qualquer falha deixa o app como esta (o aviso manual continua funcionando)."""
+        try:
+            estado = self.verificar()
+            if estado["fase"] == "disponivel":
+                if not self.iniciar_download():
+                    return
+                self.aguardar_download(limite_download)
+            if self.estado()["fase"] != "pronta" or not self._pode_instalar_sozinho():
+                return
+            log.info("Atualizacao automatica: instalando a versao %s.", self.estado().get("versao_nova"))
+            self.aplicar()
+        except Exception:  # noqa: BLE001
+            log.exception("Atualizacao automatica ao abrir falhou (o app segue normalmente).")
+
     # ------------------------------------------------------------- segundo plano
-    def iniciar_verificacao_periodica(self, atraso=8.0, intervalo_minutos=30):
+    def iniciar_verificacao_periodica(self, atraso=8.0, intervalo_minutos=30, instalar_ao_abrir=False):
         """Verifica 'atraso' s depois de abrir e depois reavalia a cada 'intervalo_minutos'.
-        So consulta a rede quando `deve_verificar_agora()` permite (6 h entre verificacoes)."""
+        So consulta a rede quando `deve_verificar_agora()` permite (6 h entre verificacoes).
+        Com `instalar_ao_abrir`, a primeira verificacao (a da abertura) tambem baixa e instala sozinha;
+        as seguintes, com o app ja em uso, so avisam (nunca fecham o app no meio do trabalho)."""
         def laco():
             time.sleep(atraso)
+            primeira = True
             while True:
                 try:
-                    if self.deve_verificar_agora():
+                    if primeira and instalar_ao_abrir:
+                        self.atualizar_ao_abrir()
+                    elif self.deve_verificar_agora():
                         self.verificar()
                 except Exception:  # noqa: BLE001
                     log.exception("Atualizador: erro no laco de verificacao")
+                primeira = False
                 time.sleep(intervalo_minutos * 60)
         t = threading.Thread(target=laco, name="hghub-atualizador", daemon=True)
         t.start()

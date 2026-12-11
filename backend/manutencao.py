@@ -233,6 +233,17 @@ def _obter_bytes_planilha(servico, arquivo_id, fresco=False):
         return conteudo, modificado_em
 
 
+def aquecer_planilha():
+    """Baixa a versão mais recente da planilha (conferindo o Drive, sem usar o cache) e já deixa processado o que
+    a tela de Manutenção vai pedir primeiro. Chamado em segundo plano quando o app abre."""
+    arquivo_id, _aba = _config_sheets()
+    if not arquivo_id:
+        return False
+    _obter_bytes_planilha(_obter_servico_drive(), arquivo_id, fresco=True)
+    montar_prontuario_frota()
+    return True
+
+
 def _atualizar_cache_planilha(arquivo_id, modificado_em, conteudo):
     """Depois de um write-back bem-sucedido, o app já tem em mãos os bytes
     novos e o `modifiedTime` novo - grava os dois direto no cache em vez de
@@ -1574,6 +1585,8 @@ def _ler_alinhamento(xls):
 
     df = pd.read_excel(xls, sheet_name=_nome_aba(xls, ABA_ALINHAMENTO), header=0)
     tipo_serie = _serie(df, "Tipo")
+    marca_serie = _serie(df, "MARCA")
+    modelo_serie = _serie(df, "MODELO")
     ultima_data_serie = _serie(df, "DATA ÚLTIMO ALINHAMENTO")
     estab_serie = _serie(df, "Estabelecimento")
     chamado_serie = _serie(df, "CHAMADO")
@@ -1589,6 +1602,8 @@ def _ler_alinhamento(xls):
         item = {
             "unidade": "dias",
             "tipo": _texto(_valor_celula_pandas(tipo_serie.iloc[posicao])),
+            "marca": _texto(_valor_celula_pandas(marca_serie.iloc[posicao])),
+            "modelo": _texto(_valor_celula_pandas(modelo_serie.iloc[posicao])),
             "status": None, "ultima_data": ultima_txt, "proxima": None, "falta": None,
             "periodicidade": ALINHAMENTO_DIAS_VALIDADE,
             "estabelecimento": _texto(_valor_celula_pandas(estab_serie.iloc[posicao])),
@@ -1608,12 +1623,17 @@ def _ler_alinhamento(xls):
 
 
 def _ler_logistica_resumo(xls):
-    """Lê só a coluna de "RESUMO ANALITICO" que NÃO é derivável de nenhuma
-    outra aba: "NO PATIO" é valor manual/direto (não fórmula) nessa aba. As
-    outras colunas informativas dessa mesma aba (REVISAO, 5ª RODA,
+    """Lê as colunas de "RESUMO ANALITICO" que NÃO são deriváveis de nenhuma
+    outra aba: "LIBERADO" (caixa de seleção marcada à mão) e "DATA DE
+    LIBERAÇAO". As outras colunas informativas dessa aba (REVISAO, 5ª RODA,
     INTEGRIDADE, SR - TANQUES) são só um `VLOOKUP` contra abas que este
-    módulo já lê e já cruza melhor (status por tempo) - o Resumo Analítico do app usa esse
-    valor corrigido em vez de reler a fórmula antiga.
+    módulo já lê e já cruza melhor (status por tempo) - o Resumo Analítico do
+    app usa esse valor corrigido em vez de reler a fórmula antiga.
+
+    Até dez/2026 a coluna manual era "NO PATIO"; a equipe trocou por
+    "LIBERADO" + "DATA DE LIBERAÇAO" e a leitura antiga passou a devolver
+    sempre falso, em silêncio. "NO PATIO" continua aceito só como reserva
+    (uma cópia antiga da planilha importada).
 
     "IPIRANGA" foi removida por pedido explícito - a coluna não tinha
     contrapartida de status (era só texto livre, sem regra de vencimento) e
@@ -1623,7 +1643,8 @@ def _ler_logistica_resumo(xls):
 
     df = pd.read_excel(xls, sheet_name=_nome_aba(xls, ABA_RESUMO_ANALITICO), header=0)
     placa_serie = _serie(df, "PLACA")
-    no_patio_serie = _serie(df, "NO PATIO")
+    liberado_serie = _serie(df, "LIBERADO", "NO PATIO")
+    data_serie = _serie(df, "DATA DE LIBERAÇAO", "DATA DE LIBERAÇÃO", "DATA LIBERAÇAO", "DATA LIBERAÇÃO")
 
     resultado = {}
     for posicao in range(len(df)):
@@ -1631,9 +1652,19 @@ def _ler_logistica_resumo(xls):
         if not placa or not _placa_valida(placa):
             continue
         resultado[placa] = {
-            "no_patio": bool(_valor_celula_pandas(no_patio_serie.iloc[posicao])),
+            "liberado": _marcado(_valor_celula_pandas(liberado_serie.iloc[posicao])),
+            "data_liberacao": _data_valida(_data(_valor_celula_pandas(data_serie.iloc[posicao]))),
         }
     return resultado
+
+
+def _marcado(valor):
+    """Caixa de seleção da planilha: True/False, 1/0 ou um texto ("SIM", "X", "OK")."""
+    if valor is None:
+        return False
+    if isinstance(valor, str):
+        return valor.strip().lower() in ("sim", "s", "x", "ok", "true", "verdadeiro", "1", "liberado")
+    return bool(valor)
 
 
 CATEGORIAS_TABELA = {"alinhamento", "quinta_roda", "integridade_chassi", "sr_tanques", "preventiva_carretas"}
@@ -1679,6 +1710,54 @@ def linhas_categoria(chave):
     """Materializa UMA categoria do Prontuário como tabela - atalho de
     `linhas_categorias` para quem só precisa de uma."""
     return linhas_categorias([chave])[chave]
+
+
+def _cadastro_automatico(placa, fontes, so_carreta, e_cavalo):
+    """Monta o cadastro de uma placa que não está em Frota nem em info-carretas, a partir das abas de
+    manutenção onde ela aparece. Devolve None se nem o tipo (Cavalo/Carreta) der para saber.
+
+    O tipo vem da coluna "Tipo" das abas que a têm (5ª roda, alinhamento); sem ela, uma placa que só
+    aparece nas abas de carreta (integridade, semestral, SR-Tanques) é Carreta, e uma que está em
+    "Revisões e óleo" é Cavalo. Marca, modelo, ano, eixos e implemento vêm da primeira aba que os tem.
+    Marcado com `automatico`: o dado não foi digitado em lugar nenhum, só deduzido."""
+    fontes = [f for f in fontes if f]
+    tipo = None
+    for fonte in fontes:
+        texto = (_texto(fonte.get("tipo")) or "").strip().lower()
+        if texto in ("cavalo", "carreta"):
+            tipo = texto.capitalize()
+            break
+    if not tipo:
+        tipo = "Carreta" if so_carreta else ("Cavalo" if e_cavalo else None)
+    if not tipo:
+        return None
+
+    def primeiro(*campos, valido=None):
+        for fonte in fontes:
+            for campo in campos:
+                valor = fonte.get(campo)
+                if valor not in (None, "") and (valido is None or valido(valor)):
+                    return valor
+        return None
+
+    def ano_plausivel(valor):
+        # Já apareceu 0,111 na coluna de ano (célula errada na planilha): só vale um ano de verdade.
+        numero = _numero(valor)
+        return numero is not None and 1950 <= numero <= 2100
+
+    return {
+        "tipo": tipo,
+        "automatico": True,
+        "cod": _texto(primeiro("cod")),
+        "uf": _texto(primeiro("uf")),
+        "marca": _texto(primeiro("marca")),
+        "modelo": _texto(primeiro("modelo")),
+        "ano_fab": _numero(primeiro("ano_fab", valido=ano_plausivel)),
+        "ano_mod": None,
+        "eixos": _numero(primeiro("eixos")),
+        "implemento": _texto(primeiro("implemento")),
+        "centro_custo": None,
+    }
 
 
 def montar_prontuario_frota():
@@ -1734,12 +1813,15 @@ def _construir_prontuario(conteudo, arquivo_id, aba_oleo, modificado_em):
             status="STATUS", ultima="DATA ÚLTIMA INSPEÇÃO", proxima="PRÓXIMA INSPEÇÃO",
             falta="TEMPO FALTA/EXCED.", estabelecimento="Estabelecimento", chamado="CHAMADO TKL",
             observacoes="Observações",
+            # Dados do veículo: só servem para cadastrar sozinha uma placa que não está em Frota/info-carretas.
+            tipo="Tipo", marca="MARCA", modelo="MODELO", ano_fab="ANO FAB", eixos="EIXO", implemento="TIPO (Implemento)",
         )
         aba_integridade_tempo = pd.read_excel(xls, sheet_name=_nome_aba(xls, ABA_INTEGRIDADE_TEMPO), header=0)
         mapa_integridade_tempo = _mapa_por_placa(
             aba_integridade_tempo, "PLACA",
             status="Status", ultima="Data \nRevisão", proxima="Próxima revisão", falta="Razão",
             estabelecimento="Estabelecimento", chamado="Chamado TKL", observacoes="Observações",
+            uf="UF", marca="MARCA", modelo="MODELO", ano_fab="ANO FABRICAÇÃO", eixos="EIXO", implemento="TIPO",
         )
         # Só a data bruta da última revisão (+ texto livre) - "Status",
         # "Próxima revisão" e "Razão" são fórmulas do Excel que enlouquecem
@@ -1752,6 +1834,7 @@ def _construir_prontuario(conteudo, arquivo_id, aba_oleo, modificado_em):
         mapa_sr_tempo = _mapa_por_placa(
             aba_sr_tempo, "PLACA",
             ultima="Data \nRevisão", estabelecimento="Estabelecimento", chamado="Chamado TKL",
+            marca="MARCA", modelo="MODELO", ano_fab="ANO FABRICAÇÃO", eixos="EIXO", implemento="TIPO",
         )
 
         # "Preventiva Semestral CARRETAS" tem um título mesclado na linha 0 -
@@ -1763,6 +1846,7 @@ def _construir_prontuario(conteudo, arquivo_id, aba_oleo, modificado_em):
             aba_prev_carretas_tempo, "PLACA",
             status="StatusPK", ultima="Data \nRevisão", proxima="Próxima revisão", falta="Razão",
             estabelecimento="Estabelecimento", chamado="Chamado TKL", observacoes="Observações",
+            uf="UF", marca="MARCA", modelo="MODELO", ano_fab="ANO FABRICAÇÃO", eixos="EIXO", implemento="TIPO",
         )
 
         mapa_logistica = _ler_logistica_resumo(xls)
@@ -1775,6 +1859,20 @@ def _construir_prontuario(conteudo, arquivo_id, aba_oleo, modificado_em):
         | set(mapa_5r_carreta) | set(mapa_integridade_tempo) \
         | set(mapa_sr_tempo) | set(mapa_prev_carretas_tempo) \
         | set(mapa_logistica)
+
+    # Placa que aparece nas abas de manutenção mas não está em Frota nem em info-carretas: cadastra
+    # sozinha, só na memória (nada é gravado na planilha), com o que as próprias abas informam.
+    for placa in todas_as_placas - set(cadastro):
+        automatico = _cadastro_automatico(
+            placa,
+            # Abas que informam o "Tipo" (Cavalo/Carreta) da própria linha, depois as abas só de carreta.
+            fontes=[mapa_5r_carreta.get(placa), mapa_alinhamento.get(placa), veiculos_oleo.get(placa),
+                    mapa_integridade_tempo.get(placa), mapa_prev_carretas_tempo.get(placa), mapa_sr_tempo.get(placa)],
+            so_carreta=any(placa in mapa for mapa in (mapa_integridade_tempo, mapa_prev_carretas_tempo, mapa_sr_tempo)),
+            e_cavalo=placa in veiculos_oleo,
+        )
+        if automatico:
+            cadastro[placa] = automatico
 
     prontuario = {}
     for placa in todas_as_placas:
@@ -1862,7 +1960,8 @@ def resumo_analitico_matriz():
             "quinta_roda": quinta_roda.get("status") if quinta_roda else None,
             "integridade": integridade.get("status") if integridade else None,
             "sr_tanques": sr_tanques.get("status") if sr_tanques else None,
-            "no_patio": bool(logistica.get("no_patio")) if logistica else False,
+            "liberado": bool(logistica.get("liberado")),
+            "data_liberacao": logistica.get("data_liberacao"),
             "status_geral": registro.get("status_geral"),
         }
         # Só entra na matriz quem tem pelo menos 1 das 4 categorias OU

@@ -60,6 +60,7 @@ import webbrowser
 
 from backend import ARQUIVO_DADOS, create_app
 from backend import versao
+from backend.utils import EMPACOTADO
 from backend.rotas_atualizacao import obter_atualizador
 
 log = logging.getLogger("hghub")
@@ -96,11 +97,25 @@ def iniciar_atualizador():
             at.restaurar_versao_anterior()
             sys.exit(0)
         at.agendar_confirmacao()
-        at.iniciar_verificacao_periodica()
+        # Instalado (.exe): ao abrir, baixa e instala a versao nova sozinho. Rodando do codigo-fonte nao instala nada.
+        automatico = EMPACOTADO and not os.environ.get("HGHUB_SEM_ATUALIZACAO_AUTOMATICA")
+        at.iniciar_verificacao_periodica(instalar_ao_abrir=automatico)
     except SystemExit:
         raise
     except Exception:
         log.exception("Falha ao iniciar o atualizador (o sistema segue normalmente).")
+
+
+def iniciar_planilha_manutencao():
+    """Ao abrir, ja busca a planilha de Manutencao mais recente do Drive (em segundo plano), para a tela abrir
+    atualizada e sem espera. Sem integracao configurada ou sem internet, nao faz nada."""
+    def trabalho():
+        try:
+            from backend import manutencao
+            manutencao.aquecer_planilha()
+        except Exception:
+            log.info("Nao foi possivel adiantar a planilha de Manutencao (sera lida quando a tela abrir).")
+    threading.Thread(target=trabalho, name="hghub-planilha", daemon=True).start()
 
 
 def iniciar_servidor():
@@ -143,6 +158,7 @@ if __name__ == "__main__":
         sys.exit(0)
     log.info("Iniciando Sistema de Demandas %s. Dados em: %s", versao.__version__, ARQUIVO_DADOS)
     iniciar_atualizador()
+    iniciar_planilha_manutencao()
     try:
         from backend import avisos
         from backend.models import sistema

@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 
 from flask import Blueprint, jsonify, render_template, request, send_file, send_from_directory
 
-from . import manutencao
+from . import manutencao, manutencao_abas
 from . import armazenamento, importacao
 from .models import Etiqueta, Pasta, Projeto, Tarefa, Usuario, sistema
 from .utils import (
@@ -1256,6 +1256,47 @@ def api_manutencao_resumo_analitico():
         return erro("Não foi possível carregar o resumo analítico agora.", 502)
 
     return jsonify({"success": True, "configurado": True, "linhas": linhas})
+
+
+@api.get("/manutencao/abas")
+def api_manutencao_abas():
+    """Abas visíveis da planilha, na ordem dela: cada uma vira uma aba na tela de Manutenção
+    (ver backend/manutencao_abas.py). Mesma regra de acesso das demais rotas do módulo."""
+    usuario = usuario_da_requisicao()
+    negado = exigir_acesso_manutencao(usuario)
+    if negado:
+        return negado
+
+    try:
+        abas, modificado_em = manutencao_abas.listar_abas()
+    except manutencao.PlanilhaNaoConfigurada as motivo:
+        return jsonify({"success": True, "configurado": False, "mensagem": str(motivo), "abas": []})
+    except Exception as falha:
+        log.error("Erro ao listar as abas da planilha de manutenção: %s", falha)
+        return erro("Não foi possível ler as abas da planilha agora.", 502)
+
+    return jsonify({"success": True, "configurado": True, "abas": abas, "modificado_em": modificado_em})
+
+
+@api.get("/manutencao/aba/<chave>")
+def api_manutencao_aba(chave):
+    """Colunas e linhas de UMA aba da planilha (somente leitura)."""
+    usuario = usuario_da_requisicao()
+    negado = exigir_acesso_manutencao(usuario)
+    if negado:
+        return negado
+
+    try:
+        aba = manutencao_abas.dados_aba(chave.strip())
+    except ValueError as motivo:
+        return erro(str(motivo), 404)
+    except manutencao.PlanilhaNaoConfigurada as motivo:
+        return jsonify({"success": True, "configurado": False, "mensagem": str(motivo), "aba": None})
+    except Exception as falha:
+        log.error("Erro ao montar a aba '%s' da planilha de manutenção: %s", chave, falha)
+        return erro("Não foi possível carregar essa aba agora.", 502)
+
+    return jsonify({"success": True, "configurado": True, "aba": aba})
 
 
 @api.get("/manutencao/saude-frota")
