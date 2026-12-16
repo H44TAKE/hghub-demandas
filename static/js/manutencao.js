@@ -253,7 +253,8 @@ function agregarSaudeFrota(lista) {
 
 function renderHealthScore(agregado) {
   const elegiveis = agregado.em_dia + agregado.programar_parada + agregado.parar_urgente;
-  const pct = elegiveis ? Math.round((agregado.em_dia / elegiveis) * 100) : null;
+  const saudaveis = agregado.em_dia + agregado.programar_parada; // "Programar parada" conta como em dia
+  const pct = elegiveis ? Math.round((saudaveis / elegiveis) * 100) : null;
   const cor = pct == null ? 'neutro' : corDoScore(pct);
 
   const cartao = el('manut-health-card');
@@ -266,7 +267,7 @@ function renderHealthScore(agregado) {
   if (legenda) {
     legenda.textContent = pct == null
       ? 'Sem dados suficientes ainda para calcular o Health Score.'
-      : `${agregado.em_dia} de ${elegiveis} veículos/implementos 100% em dia, cruzando todas as frentes.`;
+      : `${saudaveis} de ${elegiveis} veículos/implementos 100% em dia, cruzando todas as frentes.`;
   }
 
   const canvas = el('manut-chart-health');
@@ -305,7 +306,7 @@ function cardFrente(f) {
 
   return `
     <button type="button" class="mfrente-card mfrente-card--${tom}" data-action="abrir-detalhe-frente" data-categoria="${escapar(f.chave)}"
-            aria-label="${escapar(titulo)}: saúde ${f.pct}%, ${f.em_dia} de ${f.elegiveis} em dia, ${vencidos} vencido${vencidos === 1 ? '' : 's'}. Abrir página de análise.">
+            aria-label="${escapar(titulo)}: saúde ${f.pct}%, ${f.saudaveis} de ${f.elegiveis} em dia, ${vencidos} vencido${vencidos === 1 ? '' : 's'}. Abrir página de análise.">
       <i class="ph ph-arrow-up-right mhero-kpi__seta"></i>
       <div class="mfrente-card__conteudo">
         <div class="mfrente-card__saude">

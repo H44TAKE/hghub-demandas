@@ -253,7 +253,7 @@ function graficoSaudeFrentes(id, frentes, destaque) {
           callbacks: {
             label: (c) => {
               const f = frentes[c.dataIndex];
-              return ` ${f.em_dia} de ${f.elegiveis} em dia · ${f.parar_urgente} vencido${f.parar_urgente === 1 ? '' : 's'}`;
+              return ` ${f.saudaveis} de ${f.elegiveis} em dia · ${f.parar_urgente} vencido${f.parar_urgente === 1 ? '' : 's'}`;
             },
           },
         },
@@ -553,8 +553,8 @@ function htmlHero(m) {
     </div>`;
 
   const frase = m.chave
-    ? `${resumo.em_dia} de ${resumo.elegiveis} veículos com ${tituloFrente(m.chave)} em dia.`
-    : `${resumo.em_dia} de ${resumo.elegiveis} veículos/implementos 100% em dia, cruzando todas as frentes.`;
+    ? `${resumo.saudaveis} de ${resumo.elegiveis} veículos com ${tituloFrente(m.chave)} em dia.`
+    : `${resumo.saudaveis} de ${resumo.elegiveis} veículos/implementos 100% em dia, cruzando todas as frentes.`;
 
   return `
     <section class="mdet-hero mdet-hero--${tom}">

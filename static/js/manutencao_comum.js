@@ -115,7 +115,9 @@ export function resumirSaude(lista, statusDe) {
     else r.sem_dado += 1;
   });
   r.elegiveis = r.em_dia + r.programar_parada + r.parar_urgente;
-  r.pct = r.elegiveis ? Math.round((r.em_dia / r.elegiveis) * 100) : null;
+  // Regra do setor: "Programar parada" ainda NÃO está vencido, então conta como em dia na saúde.
+  r.saudaveis = r.em_dia + r.programar_parada;
+  r.pct = r.elegiveis ? Math.round((r.saudaveis / r.elegiveis) * 100) : null;
   return r;
 }
 
