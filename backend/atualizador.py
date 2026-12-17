@@ -326,7 +326,17 @@ class Atualizador:
             e = dict(self._estado)
             e["notas"] = list(e["notas"])
             e["pode_restaurar"] = self.pode_restaurar_versao_anterior()
+            e["forcar"] = self._deve_forcar(e)
             return e
+
+    # Fases em que existe uma versao nova a instalar e a tela deve exigir a atualizacao.
+    _FASES_FORCADAS = ("disponivel", "adiada", "baixando", "pronta", "aplicando", "erro")
+
+    def _deve_forcar(self, e):
+        """True quando a interface deve BLOQUEAR o app ate a pessoa atualizar (toda versao nova, nao so as marcadas
+        `obrigatoria` no manifesto). Fica de fora o que seria um beco sem saida: a mesma versao ja falhou ao instalar,
+        ou foi justamente a que a pessoa acabou de desfazer pela reversao - ai o app continua usavel."""
+        return bool(e.get("versao_nova")) and e["fase"] in self._FASES_FORCADAS and self._pode_instalar_sozinho()
 
     def _definir(self, **campos):
         with self._trava:

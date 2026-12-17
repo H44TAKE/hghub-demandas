@@ -7,6 +7,7 @@ import {
   state, el, escapar, cortar, plural, dataBR, venceEm, diasAte, todasAsTarefas,
 } from './state.js';
 import { esqueleto, toast } from './ui.js';
+import { criarRosca } from './grafico-rosca.js';
 
 let graficoPastas = null;
 let graficoPrioridade = null;
@@ -141,40 +142,13 @@ function renderGraficoPrioridade(distribuicao) {
   graficoPrioridade?.destroy();
 
   const valores = [distribuicao.Alta || 0, distribuicao['Média'] || 0, distribuicao.Baixa || 0];
-  const vazio = valores.every((v) => v === 0);
 
-  graficoPrioridade = new Chart(canvas.getContext('2d'), {
-    type: 'doughnut',
-    data: {
-      labels: ['Alta', 'Média', 'Baixa'],
-      datasets: [{
-        data: vazio ? [1] : valores,
-        backgroundColor: vazio
-          ? [token('--surface-3')]
-          : [token('--red'), token('--orange'), token('--text-3')],
-        borderWidth: 0,
-        hoverOffset: 6,
-      }],
-    },
-    options: {
-      ...opcoesBase(),
-      cutout: '68%',
-      plugins: {
-        ...opcoesBase().plugins,
-        legend: {
-          display: !vazio,
-          position: 'bottom',
-          labels: {
-            padding: 16,
-            usePointStyle: true,
-            pointStyle: 'circle',
-            boxWidth: 7,
-            color: token('--text-2'),
-            font: { family: 'Inter', size: 12, weight: '500' },
-          },
-        },
-      },
-    },
+  // Visual da rosca (degradê, cantos, sombra, total no centro, tooltip): ver grafico-rosca.js.
+  graficoPrioridade = criarRosca(canvas, {
+    rotulos: ['Alta', 'Média', 'Baixa'],
+    valores,
+    cores: [token('--red'), token('--orange'), token('--text-3')],
+    rotuloCentro: plural(valores.reduce((a, b) => a + b, 0), 'demanda', 'demandas'),
   });
 }
 

@@ -119,105 +119,78 @@
 <!-- ============================ APLICAÇÃO ============================ -->
 <div id="app-screen" class="app hidden">
 
-  <!-- Barra lateral -->
-  <aside class="sidebar">
-    <div class="sidebar__brand">
-      <div class="sidebar__logo"><img src="/logo.png" alt=""></div>
-      <div class="sidebar__name">
-        <strong>REDE HG</strong>
-        <span>Demandas</span>
+  <!-- Navegação inferior (dock). O visual e o comportamento vivem em style.css / dock.js. -->
+  <div class="dock-wrap">
+    <nav class="dock-shelf" id="dock" aria-label="Navegação principal" data-orientation="horizontal" data-spotlight data-reflection>
+      <span class="dock-deco" aria-hidden="true">
+        <span class="dock-spot"></span>
+        <span class="dock-rim"><span class="dock-rim-light"></span></span>
+        <span class="dock-frame"></span>
+      </span>
+      <div class="dock-icon">
+        <button type="button" class="dock-tile is-active" data-action="nav" data-view="meudia" aria-label="Meu dia" aria-current="page">
+          <i class="ph ph-sun-horizon"></i>
+        </button>
+        <span class="dock-label">Meu dia</span>
       </div>
-    </div>
-
-    <nav class="sidebar__nav" aria-label="Navegação principal">
-      <p class="nav-label">Navegação</p>
-
-      <button class="nav-item is-active" data-action="nav" data-view="meudia">
-        <i class="ph ph-sun-horizon"></i>
-        <span>Meu dia</span>
-      </button>
-      <button class="nav-item" data-action="nav" data-view="dashboard">
-        <i class="ph ph-chart-pie-slice"></i>
-        <span>Visão geral</span>
-        <kbd class="nav-item__key">1</kbd>
-      </button>
-      <button class="nav-item" data-action="nav" data-view="pastas">
-        <i class="ph ph-folders"></i>
-        <span>Estrutura</span>
-        <kbd class="nav-item__key">2</kbd>
-      </button>
-      <button class="nav-item" data-action="nav" data-view="quadro">
-        <i class="ph ph-kanban"></i>
-        <span>Quadro</span>
-        <kbd class="nav-item__key">3</kbd>
-      </button>
-      <button class="nav-item" data-action="nav" data-view="calendario">
-        <i class="ph ph-calendar-blank"></i>
-        <span>Calendário</span>
-        <kbd class="nav-item__key">4</kbd>
-      </button>
-
-      <div id="nav-manutencao-bloco" class="hidden">
-        <button class="nav-item" data-action="nav" data-view="manutencao">
+      <div class="dock-icon">
+        <button type="button" class="dock-tile" data-action="nav" data-view="dashboard" aria-label="Visão geral">
+          <i class="ph ph-chart-pie-slice"></i>
+        </button>
+        <span class="dock-label">Visão geral <kbd>1</kbd></span>
+      </div>
+      <div class="dock-icon">
+        <button type="button" class="dock-tile" data-action="nav" data-view="pastas" aria-label="Estrutura">
+          <i class="ph ph-folders"></i>
+        </button>
+        <span class="dock-label">Estrutura <kbd>2</kbd></span>
+      </div>
+      <div class="dock-icon">
+        <button type="button" class="dock-tile" data-action="nav" data-view="quadro" aria-label="Quadro">
+          <i class="ph ph-kanban"></i>
+        </button>
+        <span class="dock-label">Quadro <kbd>3</kbd></span>
+      </div>
+      <div class="dock-icon">
+        <button type="button" class="dock-tile" data-action="nav" data-view="calendario" aria-label="Calendário">
+          <i class="ph ph-calendar-blank"></i>
+        </button>
+        <span class="dock-label">Calendário <kbd>4</kbd></span>
+      </div>
+      <div class="dock-icon hidden" id="nav-manutencao-bloco">
+        <button type="button" class="dock-tile" data-action="nav" data-view="manutencao" aria-label="Frota &amp; Manutenção">
           <i class="ph ph-truck"></i>
-          <span>Frota &amp; Manutenção</span>
         </button>
+        <span class="dock-label">Frota &amp; Manutenção</span>
       </div>
-
-      <div id="nav-admin-bloco" class="hidden">
-        <p class="nav-label" style="margin-top:12px">Administração</p>
-        <button class="nav-item" data-action="open-admin-usuarios">
+      <div class="dock-separator" role="separator" aria-orientation="vertical"></div>
+      <div class="dock-icon hidden" id="nav-admin-bloco">
+        <button type="button" class="dock-tile" data-action="open-admin-usuarios" aria-label="Gerenciar usuários">
           <i class="ph ph-users-three"></i>
-          <span>Gerenciar usuários</span>
         </button>
+        <span class="dock-label">Gerenciar usuários</span>
+      </div>
+      <div class="dock-icon">
+        <button type="button" class="dock-tile" data-action="abrir-atualizacoes" id="btn-atualizacoes" aria-label="Atualizações">
+          <i class="ph ph-arrows-clockwise"></i>
+          <span class="dock-dot hidden" id="atualizacao-ponto" aria-label="Há atualização disponível"></span>
+        </button>
+        <span class="dock-label">Atualizações</span>
       </div>
     </nav>
-
-    <div class="sidebar__foot">
-      <div class="user-card">
-        <label class="avatar-edit" title="Alterar foto de perfil">
-          <span class="avatar avatar--lg" id="user-avatar-sidebar">A</span>
-          <span class="avatar-edit__badge"><i class="ph-fill ph-camera"></i></span>
-          <input type="file" id="avatar-upload" accept="image/*" class="sr-only" data-action="change-avatar">
-        </label>
-
-        <div class="user-card__info">
-          <div class="user-card__name">
-            <strong id="user-name-sidebar">Admin</strong>
-            <button class="user-card__edit" data-action="edit-name" aria-label="Editar nome">
-              <i class="ph ph-pencil-simple"></i>
-            </button>
-          </div>
-          <p class="user-card__status"><span class="dot"></span> Conectado</p>
-          <span class="badge badge--brand" id="user-card-setor" style="margin-top:6px"></span>
-        </div>
-      </div>
-
-      <div class="sidebar__actions">
-        <button class="sidebar__action" data-action="toggle-theme" title="Alternar tema">
-          <i class="ph ph-moon" id="theme-icon"></i>
-          <span id="theme-label">Tema</span>
-        </button>
-        <button class="sidebar__action" data-action="abrir-atualizacoes" title="Versão do sistema e atualizações" id="btn-atualizacoes">
-          <i class="ph ph-arrows-clockwise"></i>
-          <span>Atualizações</span>
-          <span class="sidebar__dot hidden" id="atualizacao-ponto" aria-label="Há atualização disponível"></span>
-        </button>
-        <button class="sidebar__action sidebar__action--exit" data-action="logout" title="Sair do sistema">
-          <i class="ph ph-sign-out"></i>
-          <span>Sair</span>
-        </button>
-      </div>
-    </div>
-  </aside>
+  </div>
 
   <!-- Área principal -->
   <div class="main">
     <header class="topbar">
       <div class="topbar__title">
-        <button class="icon-btn" data-action="toggle-sidebar" aria-label="Recolher menu">
-          <i class="ph ph-sidebar-simple"></i>
-        </button>
+        <div class="topbar__brand">
+          <div class="topbar__logo"><img src="/logo.png" alt=""></div>
+          <div class="topbar__brandname">
+            <strong>REDE HG</strong>
+            <span>Demandas</span>
+          </div>
+        </div>
         <div class="topbar__divider"></div>
         <div style="min-width:0">
           <h1 id="header-title">Visão geral</h1>
@@ -230,6 +203,10 @@
           <i class="ph ph-calendar-dots"></i>
           <span id="current-date" class="num"></span>
         </div>
+
+        <button class="icon-btn icon-btn--bordered" data-action="abrir-spotlight" id="btn-spotlight" aria-label="Pesquisar (Ctrl+K)" title="Pesquisar (Ctrl+K)">
+          <i class="ph ph-magnifying-glass"></i>
+        </button>
 
         <div class="notif" id="notif-wrapper">
           <button class="icon-btn icon-btn--bordered" data-action="toggle-notifications" aria-label="Notificações">
@@ -246,13 +223,46 @@
           </div>
         </div>
 
+        <!-- Botão de tema: o desenho é montado por tema-toggle.js; o clique é o data-action de sempre. -->
+        <button type="button" class="tema-toggle" id="tema-toggle" data-action="toggle-theme"></button>
+
         <div class="topbar__divider"></div>
 
-        <label class="avatar-edit avatar-edit--light" title="Alterar foto de perfil">
-          <span class="avatar avatar--md" id="user-avatar-header">A</span>
-          <span class="avatar-edit__badge"><i class="ph-fill ph-camera"></i></span>
-          <input type="file" id="avatar-upload-header" accept="image/*" class="sr-only" data-action="change-avatar">
-        </label>
+        <!-- Perfil: o cartão que ficava no rodapé da barra lateral agora abre daqui. -->
+        <div class="perfil" id="perfil-wrapper">
+          <button type="button" class="perfil__gatilho" id="perfil-gatilho" data-action="toggle-perfil"
+                  aria-label="Meu perfil" aria-haspopup="true" aria-expanded="false" aria-controls="perfil-painel">
+            <span class="avatar avatar--md" id="user-avatar-header">A</span>
+          </button>
+
+          <div class="popover popover--perfil hidden" id="perfil-painel" role="group" aria-label="Meu perfil">
+            <div class="perfil-card">
+              <label class="avatar-edit avatar-edit--light" title="Alterar foto de perfil">
+                <span class="avatar avatar--lg" id="user-avatar-card">A</span>
+                <span class="avatar-edit__badge"><i class="ph-fill ph-camera"></i></span>
+                <input type="file" id="avatar-upload" accept="image/*" class="sr-only" data-action="change-avatar">
+              </label>
+
+              <div class="perfil-card__info">
+                <div class="perfil-card__name">
+                  <strong id="user-name-card">Admin</strong>
+                  <button type="button" class="perfil-card__edit" data-action="edit-name" aria-label="Editar nome">
+                    <i class="ph ph-pencil-simple"></i>
+                  </button>
+                </div>
+                <p class="perfil-card__status"><span class="dot"></span> Conectado</p>
+                <span class="badge badge--brand" id="user-card-setor"></span>
+              </div>
+            </div>
+
+            <div class="perfil__rodape">
+              <button type="button" class="perfil__sair" data-action="logout" title="Sair do sistema">
+                <i class="ph ph-sign-out"></i>
+                <span>Sair do sistema</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -617,9 +627,9 @@
               <p class="empty__text">Ajuste a busca ou cadastre um novo veículo/carreta.</p>
             </div>
             <div class="pagination hidden" id="cadastro-paginacao">
-              <button type="button" class="icon-btn icon-btn--bordered" data-action="cadastro-pagina" data-delta="-1" aria-label="Página anterior"><i class="ph ph-caret-left"></i></button>
+              <!-- Roda de páginas: o desenho é montado por roda-paginacao.js (gire a roda do mouse sobre ela). -->
+              <div id="cadastro-roda"></div>
               <span id="cadastro-pagina-info"></span>
-              <button type="button" class="icon-btn icon-btn--bordered" data-action="cadastro-pagina" data-delta="1" aria-label="Próxima página"><i class="ph ph-caret-right"></i></button>
             </div>
           </div>
 
@@ -1366,14 +1376,16 @@
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
 <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
-<div class="toast-atualizacao hidden" id="aviso-atualizacao" role="status">
-  <div class="toast-atualizacao__texto">
-    <strong>Uma nova versão está disponível!</strong>
-    <span id="aviso-atualizacao-versoes"></span>
-  </div>
-  <div class="toast-atualizacao__acoes">
-    <button type="button" class="btn btn--primary btn--sm" data-action="abrir-atualizacoes">Ver e atualizar</button>
-    <button type="button" class="btn btn--secondary btn--sm" data-action="atualizacao-lembrar">Lembrar mais tarde</button>
+<!-- Atualização obrigatória: cobre o app inteiro até a pessoa apertar o botão (ver atualizacao.js) -->
+<div class="atualiza-obrig hidden" id="atualizacao-obrigatoria" role="alertdialog" aria-modal="true"
+     aria-labelledby="atualizacao-obrig-titulo" aria-describedby="atualizacao-obrig-texto">
+  <div class="atualiza-obrig__card">
+    <div class="atualiza-obrig__marca"><i class="ph ph-arrows-clockwise"></i></div>
+    <h2 class="atualiza-obrig__titulo" id="atualizacao-obrig-titulo">Atualização necessária</h2>
+    <p class="atualiza-obrig__texto" id="atualizacao-obrig-texto"></p>
+    <ul class="atualiza-obrig__notas hidden" id="atualizacao-obrig-notas"></ul>
+    <p class="atualiza-obrig__erro hidden" id="atualizacao-obrig-erro" role="alert"></p>
+    <div class="atualiza-obrig__acao" id="atualizacao-obrig-acao"></div>
   </div>
 </div>
 </body>

@@ -8,6 +8,8 @@
 import { api, sessao } from './api.js';
 import { state, el, qsa, mostrar, escapar, valor, nomeDoUsuario } from './state.js';
 import { esqueleto, toast, abrirModal, fecharModal } from './ui.js';
+import { criarRodaPaginacao } from './roda-paginacao.js';
+import { criarRosca } from './grafico-rosca.js';
 import {
   token, corDoStatus, badgeDoStatus, iconeDoStatus, rotuloStatus, formatarKm, dataBRSimples, corDoScore,
   opcoesGrafico, ROTULOS_CATEGORIA, iconeFrente, tituloFrente, calcularSaudePorFrente,
@@ -466,39 +468,9 @@ function renderGraficoSaude(metricas) {
     valores.push(metricas.sem_dado);
     cores.push(token('--text-3'));
   }
-  const vazio = valores.every((v) => v === 0);
 
-  graficoSaude = new Chart(canvas.getContext('2d'), {
-    type: 'doughnut',
-    data: {
-      labels,
-      datasets: [{
-        data: vazio ? [1] : valores,
-        backgroundColor: vazio ? [token('--surface-3')] : cores,
-        borderWidth: 0,
-        hoverOffset: 6,
-      }],
-    },
-    options: {
-      ...opcoesGrafico(),
-      cutout: '75%',
-      plugins: {
-        ...opcoesGrafico().plugins,
-        legend: {
-          display: !vazio,
-          position: 'bottom',
-          labels: {
-            padding: 16,
-            usePointStyle: true,
-            pointStyle: 'circle',
-            boxWidth: 7,
-            color: token('--text-2'),
-            font: { family: 'Inter', size: 12, weight: '500' },
-          },
-        },
-      },
-    },
-  });
+  // Visual da rosca (degradê, cantos, sombra, total no centro, tooltip): ver grafico-rosca.js.
+  graficoSaude = criarRosca(canvas, { rotulos: labels, valores, cores, rotuloCentro: 'veículos' });
 }
 
 function renderGraficoProximas(metricas) {
@@ -871,6 +843,7 @@ export function enviarArquivoManutencao(arquivo) {
 const CADASTRO_POR_PAGINA = 12;
 let cadastroVeiculos = [];
 let cadastroPagina = 1;
+let rodaCadastro = null; // paginação em roda (roda-paginacao.js); criada na primeira vez que a lista aparece
 let modificadoEmCadastro = null;
 let tipoCadastroAtivo = 'cavalo';
 
@@ -918,6 +891,13 @@ function renderTabelaCadastro() {
     </tr>`).join('');
 
   mostrar('cadastro-paginacao', totalPaginas > 1);
+  if (!rodaCadastro) {
+    rodaCadastro = criarRodaPaginacao(el('cadastro-roda'), {
+      visiveis: 7,
+      aoMudar: (pagina) => { cadastroPagina = pagina + 1; renderTabelaCadastro(); },
+    });
+  }
+  rodaCadastro?.definir(totalPaginas, cadastroPagina - 1); // a roda conta de 0; o resto do código, de 1
   const info = el('cadastro-pagina-info');
   if (info) {
     const ocultos = filtrados.filter((v) => v.oculto).length;
@@ -927,11 +907,6 @@ function renderTabelaCadastro() {
 
 export function filtrarCadastro() {
   cadastroPagina = 1;
-  renderTabelaCadastro();
-}
-
-export function mudarPaginaCadastro(delta) {
-  cadastroPagina += delta;
   renderTabelaCadastro();
 }
 

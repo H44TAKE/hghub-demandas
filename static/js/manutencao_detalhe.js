@@ -18,6 +18,7 @@
  */
 
 import { el, escapar, mostrar, qsa } from './state.js';
+import { criarRosca } from './grafico-rosca.js';
 import {
   token, opcoesGrafico, corDoScore, badgeDoStatus, iconeDoStatus, rotuloStatus, formatarKm, dataBRSimples,
   iconeFrente, tituloFrente, resumirSaude, veiculosDaFrente, calcularSaudePorFrente,
@@ -164,24 +165,11 @@ function graficoRosca(id, resumo) {
     valores.push(resumo.sem_dado);
     cores.push(token('--text-3'));
   }
-  const total = valores.reduce((a, b) => a + b, 0);
-  const base = opcoesGrafico();
-  criarGrafico(id, {
-    type: 'doughnut',
-    data: { labels: rotulos, datasets: [{ data: valores, backgroundColor: cores, borderWidth: 0, hoverOffset: 6 }] },
-    options: {
-      ...base,
-      cutout: '68%',
-      plugins: {
-        ...base.plugins,
-        legend: legenda(),
-        tooltip: {
-          ...base.plugins.tooltip,
-          callbacks: { label: (c) => ` ${c.label}: ${c.parsed} (${Math.round((c.parsed / total) * 100)}%)` },
-        },
-      },
-    },
-  });
+  // Visual da rosca (degradê, cantos, sombra, total no centro, tooltip): ver grafico-rosca.js.
+  const canvas = el(id);
+  if (!canvas) return;
+  graficos[id]?.destroy();
+  graficos[id] = criarRosca(canvas, { rotulos, valores, cores, rotuloCentro: 'veículos' });
 }
 
 /** Barras horizontais 100% empilhadas: a composição Em dia / A vencer / Vencido de cada

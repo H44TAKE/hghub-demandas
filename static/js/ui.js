@@ -1,5 +1,5 @@
 /**
- * Camada de interface: toasts, modais, tema, navegação, sidebar e notificações.
+ * Camada de interface: toasts, modais, tema, navegação (dock inferior), perfil e notificações.
  * Não conhece a API — quem precisa do servidor é quem chama.
  */
 
@@ -7,6 +7,8 @@ import {
   state, el, qs, qsa, escapar, avatarHTML, nomeDoUsuario, iniciais,
   todasAsTarefas, venceEm, diasAte, dataBR, plural, cortar,
 } from './state.js';
+import { trocarTemaComDissolucao } from './tema-toggle.js';
+import { criarBotaoGulp } from './botao-gulp.js';
 
 /* Ganchos preenchidos pelo main.js para evitar dependência circular com a API. */
 export const hooks = {
@@ -14,41 +16,8 @@ export const hooks = {
 };
 
 /* ---------- TOASTS ---------- */
-const ICONES_TOAST = {
-  success: 'ph-fill ph-check-circle',
-  error: 'ph-fill ph-warning-circle',
-  warning: 'ph-fill ph-warning',
-  info: 'ph-fill ph-info',
-};
-
-export function toast(titulo, texto = '', tipo = 'success') {
-  const caixa = el('toasts');
-  if (!caixa) return;
-
-  const node = document.createElement('div');
-  node.className = `toast toast--${tipo}`;
-  node.innerHTML = `
-    <span class="toast__icon"><i class="${ICONES_TOAST[tipo] || ICONES_TOAST.info}"></i></span>
-    <div class="toast__body">
-      <p class="toast__title">${escapar(titulo)}</p>
-      ${texto ? `<p class="toast__text">${escapar(texto)}</p>` : ''}
-    </div>
-    <button class="toast__close" aria-label="Fechar aviso"><i class="ph ph-x"></i></button>
-  `;
-
-  const remover = () => {
-    node.classList.add('is-leaving');
-    setTimeout(() => node.remove(), 220);
-  };
-
-  qs('.toast__close', node).addEventListener('click', remover);
-  caixa.appendChild(node);
-
-  const tempo = tipo === 'error' ? 6000 : 4000;
-  setTimeout(remover, tempo);
-
-  while (caixa.children.length > 4) caixa.firstElementChild.remove();
-}
+/* A pilha de avisos mora em toasts.js; o resto do app continua importando `toast` daqui. */
+export { toast } from './toasts.js';
 
 /* ---------- BARRA DE PROGRESSO GLOBAL ---------- */
 /** Barra fina no topo (estilo YouTube/GitHub) que avisa "o app está
@@ -172,6 +141,13 @@ export function fecharModal(id) {
       texto: 'Esta demanda tem alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.',
       acao: 'Descartar',
       perigo: true,
+      gulp: {
+        rotulo: 'Descartar',
+        nome: 'Alterações',
+        meta: 'não salvas',
+        executar: async () => {},
+        textos: { andamento: (n) => `Descartando ${n.toLowerCase()}…`, feito: () => 'Alterações descartadas' },
+      },
     }).then((confirmado) => {
       if (confirmado) fecharModalImediato(id);
     });
@@ -216,6 +192,7 @@ document.addEventListener('keydown', (evento) => {
       fecharTopo();
     } else {
       fecharNotificacoes();
+      fecharPerfil();
     }
     return;
   }
@@ -223,7 +200,13 @@ document.addEventListener('keydown', (evento) => {
 });
 
 /* ---------- CONFIRMAÇÃO ---------- */
-export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false }) {
+/**
+ * Pergunta de confirmação. Com `gulp`, o botão de confirmar é o Gulp (botao-gulp.js): em vez de uma resposta
+ * sim/não, ele EXECUTA a ação enquanto anima (`gulp.executar`, uma Promise) e só então fecha o modal. Se a ação
+ * falhar, o botão desenrola de volta e o modal continua aberto para tentar de novo. É o padrão de todo "apagar".
+ *   gulp: { rotulo: 'Excluir', nome: 'Pasta RH', meta: 'pasta', executar: async () => {...}, textos?: { andamento(n), feito(n) } }
+ */
+export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false, gulp = null }) {
   return new Promise((resolve) => {
     const modal = document.createElement('div');
     modal.className = 'modal';
@@ -243,10 +226,13 @@ export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false })
           </div>
         </div>
         <div class="modal__body"><p style="font-size:13.5px;color:var(--text-2);line-height:1.6">${escapar(texto)}</p></div>
-        <div class="modal__foot">
+        ${gulp ? `<div class="modal__foot modal__foot--gulp">
+          <button class="btn btn--ghost" data-confirm="nao">Cancelar</button>
+          <div class="modal__gulp" data-gulp></div>
+        </div>` : `<div class="modal__foot">
           <button class="btn btn--secondary" data-confirm="nao">Cancelar</button>
           <button class="btn ${perigo ? 'btn--danger' : 'btn--primary'}" data-confirm="sim">${escapar(acao)}</button>
-        </div>
+        </div>`}
       </div>
     `;
 
@@ -263,6 +249,19 @@ export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false })
       const escolha = evento.target.closest('[data-confirm]');
       if (escolha) finalizar(escolha.dataset.confirm === 'sim');
     });
+
+    if (gulp) {
+      // O foco inicial fica no "Cancelar" (primeiro no DOM): Enter logo depois de abrir nunca apaga nada.
+      criarBotaoGulp(modal.querySelector('[data-gulp]'), {
+        rotulo: gulp.rotulo || 'Excluir',
+        nome: gulp.nome || '',
+        meta: gulp.meta || '',
+        acento: 'var(--red)',
+        aoExecutar: gulp.executar,
+        aoConcluir: () => finalizar(true),
+        textos: gulp.textos || { andamento: (n) => `Excluindo ${n}…`, feito: (n) => `${n} excluído` },
+      });
+    }
 
     // Esc fecha o modal pela pilha; o nó órfão precisa sumir junto.
     const observador = new MutationObserver(() => {
@@ -281,35 +280,17 @@ export function aplicarTema(tema, { persistir = false } = {}) {
   document.documentElement.setAttribute('data-theme', tema);
   try { localStorage.setItem('hg_theme', tema); } catch (e) { /* modo privado */ }
 
-  const icone = el('theme-icon');
-  const rotulo = el('theme-label');
-  if (icone) icone.className = tema === 'dark' ? 'ph ph-sun' : 'ph ph-moon';
-  if (rotulo) rotulo.textContent = tema === 'dark' ? 'Claro' : 'Escuro';
-
   document.dispatchEvent(new CustomEvent('tema:alterado', { detail: { tema, persistir } }));
 }
 
 export function alternarTema() {
   const atual = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-  aplicarTema(atual === 'dark' ? 'light' : 'dark', { persistir: true });
+  const novo = atual === 'dark' ? 'light' : 'dark';
+  trocarTemaComDissolucao(() => aplicarTema(novo, { persistir: true })); // a página se dissolve em vez de piscar
 }
 
 export function temaAtual() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-}
-
-/* ---------- SIDEBAR ---------- */
-export function alternarSidebar() {
-  const app = el('app-screen');
-  if (!app) return;
-  const recolhida = app.classList.toggle('is-collapsed');
-  try { localStorage.setItem('hg_sidebar', recolhida ? '1' : '0'); } catch (e) { /* ignora */ }
-}
-
-export function restaurarSidebar() {
-  try {
-    if (localStorage.getItem('hg_sidebar') === '1') el('app-screen')?.classList.add('is-collapsed');
-  } catch (e) { /* ignora */ }
 }
 
 /* ---------- NAVEGAÇÃO ---------- */
@@ -335,8 +316,11 @@ export function navegar(nome) {
   qsa('.view').forEach((secao) => secao.classList.add('hidden'));
   el(`view-${nome}`)?.classList.remove('hidden');
 
-  qsa('.nav-item[data-view]').forEach((botao) => {
-    botao.classList.toggle('is-active', botao.dataset.view === nome);
+  qsa('.dock-tile[data-view]').forEach((botao) => {
+    const ativo = botao.dataset.view === nome;
+    botao.classList.toggle('is-active', ativo);
+    if (ativo) botao.setAttribute('aria-current', 'page');
+    else botao.removeAttribute('aria-current');
   });
 
   const [titulo, subtitulo] = TITULOS[nome];
@@ -358,10 +342,10 @@ export function aplicarPerfil(usuario) {
   const nome = nomeDoUsuario(usuario);
   const letra = iniciais(nome);
 
-  const nomeSidebar = el('user-name-sidebar');
-  if (nomeSidebar) nomeSidebar.textContent = nome;
+  const nomeCard = el('user-name-card');
+  if (nomeCard) nomeCard.textContent = nome;
 
-  [el('user-avatar-sidebar'), el('user-avatar-header')].forEach((avatar) => {
+  [el('user-avatar-card'), el('user-avatar-header')].forEach((avatar) => {
     if (!avatar) return;
     if (usuario.foto_perfil) {
       avatar.style.backgroundImage = `url('${usuario.foto_perfil}')`;
@@ -520,6 +504,22 @@ export function alternarNotificacoes() {
 
 export function fecharNotificacoes() {
   el('notif-panel')?.classList.add('hidden');
+}
+
+/* ---------- PERFIL (popover da barra superior) ---------- */
+function definirPerfilAberto(aberto) {
+  el('perfil-painel')?.classList.toggle('hidden', !aberto);
+  el('perfil-gatilho')?.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+}
+
+export function alternarPerfil() {
+  const abrir = el('perfil-painel')?.classList.contains('hidden');
+  if (abrir) fecharNotificacoes(); // um painel por vez
+  definirPerfilAberto(!!abrir);
+}
+
+export function fecharPerfil() {
+  definirPerfilAberto(false);
 }
 
 /* ---------- ESTADO DE CARREGAMENTO EM BOTÕES ---------- */

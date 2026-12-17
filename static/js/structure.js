@@ -523,19 +523,21 @@ export async function salvarPasta() {
 
 export async function excluirPasta(id) {
   const pasta = state.dados.pastas.find((p) => p.id === id);
-  const ok = await confirmar({
+  await confirmar({
     titulo: 'Excluir pasta',
     texto: `A pasta "${pasta?.nome || ''}" e todos os projetos e demandas dentro dela serão removidos permanentemente.`,
-    acao: 'Excluir pasta',
     perigo: true,
+    gulp: {
+      rotulo: 'Excluir',
+      nome: pasta?.nome || 'Pasta',
+      meta: 'pasta',
+      executar: async () => { // se falhar, a API já avisou (toast) e o botão desenrola de volta
+        await api.excluirPasta(id);
+        await sincronizar();
+        toast('Pasta excluída', 'A estrutura foi atualizada.');
+      },
+    },
   });
-  if (!ok) return;
-
-  try {
-    await api.excluirPasta(id);
-    await sincronizar();
-    toast('Pasta excluída', 'A estrutura foi atualizada.');
-  } catch (erro) { /* toast já exibido */ }
 }
 
 /* ============================================================
@@ -569,19 +571,22 @@ export async function salvarProjeto() {
 }
 
 export async function excluirProjeto(id) {
-  const ok = await confirmar({
+  const projeto = state.dados.pastas.flatMap((p) => p.projetos || []).find((p) => p.id === id);
+  await confirmar({
     titulo: 'Excluir projeto',
     texto: 'Todas as demandas deste projeto serão removidas permanentemente.',
-    acao: 'Excluir projeto',
     perigo: true,
+    gulp: {
+      rotulo: 'Excluir',
+      nome: projeto?.nome || 'Projeto',
+      meta: 'projeto',
+      executar: async () => {
+        await api.excluirProjeto(id);
+        await sincronizar();
+        toast('Projeto excluído', 'A estrutura foi atualizada.');
+      },
+    },
   });
-  if (!ok) return;
-
-  try {
-    await api.excluirProjeto(id);
-    await sincronizar();
-    toast('Projeto excluído', 'A estrutura foi atualizada.');
-  } catch (erro) { /* toast já exibido */ }
 }
 
 /* ============================================================
@@ -936,22 +941,24 @@ export async function salvarTarefa(botao) {
 
 export async function excluirTarefa(id) {
   const tarefa = buscarTarefa(id);
-  const ok = await confirmar({
+  await confirmar({
     titulo: 'Excluir demanda',
     texto: `"${tarefa?.titulo || 'Esta demanda'}" será removida permanentemente, junto com anexos, comentários e histórico.`,
-    acao: 'Excluir demanda',
     perigo: true,
+    gulp: {
+      rotulo: 'Excluir',
+      nome: tarefa?.titulo || 'Demanda',
+      meta: 'demanda',
+      executar: async () => {
+        await api.excluirTarefa(id);
+        instantaneoTarefa = null;
+        fecharModal('modal-tarefa');
+        await sincronizar();
+        toast('Demanda excluída', 'A lista foi atualizada.');
+        if (tarefa?.veiculo_placa) recarregarDemandas();
+      },
+    },
   });
-  if (!ok) return;
-
-  try {
-    await api.excluirTarefa(id);
-    instantaneoTarefa = null;
-    fecharModal('modal-tarefa');
-    await sincronizar();
-    toast('Demanda excluída', 'A lista foi atualizada.');
-    if (tarefa?.veiculo_placa) recarregarDemandas();
-  } catch (erro) { /* toast já exibido */ }
 }
 
 export async function alternarStatusTarefa(id, novoStatus) {

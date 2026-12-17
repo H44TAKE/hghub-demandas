@@ -523,6 +523,35 @@ def test_instalador_que_falhou_mantem_a_versao_antiga(servidor, chave, pasta):
     assert json.load(open(os.path.join(pasta, "update_state.json")))["status"] == "falhou_instalacao"
 
 
+# ------------------------------------------------------------------------------- atualizacao obrigatoria
+def test_versao_nova_forca_a_tela_de_atualizacao(servidor, chave, pasta):
+    """Toda versao nova (nao so as marcadas `obrigatoria`) deve bloquear a interface ate atualizar."""
+    publicar(servidor, chave)
+    at, _, _ = novo(servidor, chave, pasta)
+    assert at.estado()["forcar"] is False                              # nada a instalar ainda
+    assert at.verificar(manual=True)["forcar"] is True                 # disponivel
+    baixar_ate_o_fim(at)
+    assert at.estado()["fase"] == "pronta" and at.estado()["forcar"] is True
+
+
+def test_sem_versao_nova_nao_forca(servidor, chave, pasta):
+    publicar(servidor, chave)
+    at, _, _ = novo(servidor, chave, pasta, instalada="1.0.1")
+    e = at.verificar(manual=True)
+    assert e["fase"] == "atualizado" and e["forcar"] is False
+
+
+def test_nao_forca_a_versao_que_a_pessoa_acabou_de_desfazer(servidor, chave, pasta):
+    """Sem isso, voltar a versao anterior (porque a nova deu problema) travaria o app pedindo a mesma versao."""
+    publicar(servidor, chave)
+    at, _, _ = novo(servidor, chave, pasta)
+    at.verificar(manual=True)
+    for status in ("revertida", "falhou_instalacao"):
+        with open(os.path.join(pasta, "update_state.json"), "w") as f:
+            json.dump({"status": status, "versao_nova": "1.0.1", "versao_anterior": "1.0.0"}, f)
+        assert at.estado()["forcar"] is False, status
+
+
 # ------------------------------------------------------------------------------- preferencias
 def test_intervalo_entre_verificacoes_e_lembrar_mais_tarde(servidor, chave, pasta):
     publicar(servidor, chave)

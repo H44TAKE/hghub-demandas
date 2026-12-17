@@ -6,13 +6,17 @@
 import { state, el, qs, escapar } from './state.js';
 import {
   toast, hooks, abrirModal, fecharModal, fecharTopo, aplicarTema, alternarTema, temaAtual,
-  alternarSidebar, restaurarSidebar, navegar, registrarView, renderNotificacoes,
-  alternarNotificacoes, fecharNotificacoes, atualizarDataAtual, modalAberto, atualizarViewAtual,
+  navegar, registrarView, renderNotificacoes,
+  alternarNotificacoes, fecharNotificacoes, alternarPerfil, fecharPerfil,
+  atualizarDataAtual, modalAberto, atualizarViewAtual,
 } from './ui.js';
+import { iniciarDock } from './dock.js';
+import { iniciarSpotlight, abrirSpotlightPeloBotao, melhorarBarraDePesquisa } from './spotlight.js';
+import { iniciarTemaToggle } from './tema-toggle.js';
 import { api } from './api.js';
 import {
   iniciarAtualizacoes, abrirAtualizacoes, verificarAtualizacao, baixarAtualizacao, aplicarAtualizacao,
-  restaurarVersaoAnterior, lembrarMaisTarde, verNovidades,
+  restaurarVersaoAnterior, verNovidades,
 } from './atualizacao.js';
 import {
   fazerLogin, fazerCadastro, sair, restaurarSessao, abrirRecuperacao, mostrarEtapaRecuperacao,
@@ -39,7 +43,7 @@ import {
   renderManutencao, alternarCardManutencao, abrirProntuario,
   trocarAbaManutencao, abrirImportarManutencao, enviarArquivoManutencao,
   editarCampoManutencao, salvarCampoManutencao, cancelarEdicaoManutencao,
-  filtrarCadastro, mudarPaginaCadastro, abrirNovoVeiculo, selecionarTipoCadastro,
+  filtrarCadastro, abrirNovoVeiculo, selecionarTipoCadastro,
   salvarNovoVeiculo, usarValorAtualConflito, sobrescreverConflito,
   filtrarSugestoesPlaca, navegarSugestaoPlaca, confirmarSugestaoAtiva,
   filtrarDemandas, garantirProjetoAgendaManutencao, aplicarFiltroTipoFrota,
@@ -90,15 +94,15 @@ const acoes = {
   /* Interface */
   nav: (alvo) => navegar(alvo.dataset.view),
   'toggle-theme': alternarTema,
+  'abrir-spotlight': (alvo) => abrirSpotlightPeloBotao(alvo),
   'abrir-atualizacoes': abrirAtualizacoes,
   'atualizacao-verificar': verificarAtualizacao,
   'atualizacao-baixar': baixarAtualizacao,
   'atualizacao-aplicar': aplicarAtualizacao,
   'atualizacao-restaurar': restaurarVersaoAnterior,
-  'atualizacao-lembrar': lembrarMaisTarde,
   'atualizacao-novidades': verNovidades,
-  'toggle-sidebar': alternarSidebar,
-  'toggle-notifications': alternarNotificacoes,
+  'toggle-notifications': () => { fecharPerfil(); alternarNotificacoes(); },
+  'toggle-perfil': alternarPerfil,
   'close-modal': (alvo) => fecharModal(alvo.dataset.modal),
   'close-topmost': fecharTopo,
   'open-admin-usuarios': abrirGerenciarUsuarios,
@@ -161,7 +165,6 @@ const acoes = {
   'editar-manut-campo': (alvo) => editarCampoManutencao(alvo.dataset.cod, alvo.dataset.campo),
   'salvar-manut-campo': (alvo) => salvarCampoManutencao(alvo.dataset.cod, alvo.dataset.campo),
   'cancelar-manut-edicao': cancelarEdicaoManutencao,
-  'cadastro-pagina': (alvo) => mudarPaginaCadastro(Number(alvo.dataset.delta)),
   'abrir-novo-veiculo': abrirNovoVeiculo,
   'tipo-cadastro': (alvo) => selecionarTipoCadastro(alvo.dataset.tipo),
   'salvar-novo-veiculo': salvarNovoVeiculo,
@@ -198,6 +201,8 @@ document.addEventListener('click', (evento) => {
 /* Fecha o painel de notificações ao clicar fora dele. */
 document.addEventListener('click', (evento) => {
   if (!evento.target.closest('#notif-wrapper')) fecharNotificacoes();
+  // Perfil fecha ao clicar fora, e também ao usar um botão de dentro dele (editar nome, sair).
+  if (!evento.target.closest('#perfil-wrapper') || evento.target.closest('#perfil-painel button[data-action]')) fecharPerfil();
 });
 
 /* ============================================================
@@ -345,6 +350,12 @@ hooks.aoAbrirNotificacoes = async () => {
 };
 
 async function iniciar() {
+  iniciarDock(el('dock'));
+  // Pesquisa global (Ctrl+K) e o desenho Spotlight nas barras de filtro de cada tela.
+  iniciarSpotlight({ abrirTarefa: abrirEdicaoTarefa, navegar, renderEstrutura, modalAberto });
+  ['filtro-busca', 'quadro-busca', 'prontuario-busca', 'cadastro-busca', 'demanda-busca', 'tarefa-dependencias-busca']
+    .forEach((id) => melhorarBarraDePesquisa(el(id)));
+  iniciarTemaToggle(el('tema-toggle'), { lerTema: temaAtual });
   // O tema escolhido e lembrado: primeiro o deste PC (vale ate no login); depois do login vale o da conta.
   try {
     const local = await api.temaLocalObter();
@@ -356,7 +367,6 @@ async function iniciar() {
     if (!evento.detail.persistir) return;
     (state.usuario ? api.temaConta(evento.detail.tema) : api.temaLocal(evento.detail.tema)).catch(() => {});
   });
-  restaurarSidebar();
   atualizarDataAtual();
   ligarCampos();
 
