@@ -23,14 +23,13 @@ import {
   solicitarCodigo, validarCodigo, redefinirSenha, abrirEdicaoDeNome, salvarNome, trocarAvatar,
 } from './auth.js';
 import {
-  renderEstrutura, aplicarFiltros, lerFiltros, mostrarConcluidas, limparFiltros, alternarPasta, alternarProjeto, alternarFavorito,
-  abrirModalPasta, salvarPasta, excluirPasta, abrirModalProjeto, salvarProjeto, excluirProjeto,
-  abrirNovaTarefa, abrirEdicaoTarefa, salvarTarefa, excluirTarefa, alternarStatusTarefa,
+  renderEstrutura, aplicarFiltros, lerFiltros, mostrarConcluidas, limparFiltros, definirFiltro, alternarPasta, alternarProjeto, alternarFavorito,
+  abrirModalPasta, salvarPasta, abrirModalProjeto, salvarProjeto, iniciarBotoesExcluir,
+  abrirNovaTarefa, abrirEdicaoTarefa, salvarTarefa, alternarStatusTarefa,
   trocarAba, alternarAvancado, alternarDependencia, enviarAnexo, adicionarComentario,
   filtrarDependencias, filtrarSugestoesVeiculoTarefa, navegarSugestaoVeiculoTarefa,
   confirmarSugestaoAtivaVeiculoTarefa,
 } from './structure.js';
-import { renderKanban } from './kanban.js';
 import { renderMeuDia, concluirMinhaDemanda } from './meudia.js';
 import { abrirImportarDemandas, confirmarImportacao } from './importar.js';
 import { renderCalendario, mudarMes, irParaHoje, abrirDia } from './calendar.js';
@@ -60,7 +59,6 @@ import {
    ============================================================ */
 registrarView('dashboard', renderDashboard);
 registrarView('pastas', renderEstrutura);
-registrarView('quadro', renderKanban);
 registrarView('meudia', renderMeuDia);
 registrarView('calendario', renderCalendario);
 registrarView('manutencao', renderManutencao);
@@ -112,13 +110,11 @@ const acoes = {
   'new-folder': () => abrirModalPasta(),
   'edit-folder': (alvo) => abrirModalPasta(alvo.dataset.id, alvo.dataset.nome, alvo.dataset.cor, alvo.dataset.setor),
   'save-folder': salvarPasta,
-  'delete-folder': (alvo) => excluirPasta(alvo.dataset.id),
   'toggle-folder': (alvo) => alternarPasta(alvo.dataset.id),
 
   'new-project': (alvo) => abrirModalProjeto(alvo.dataset.pasta),
   'edit-project': (alvo) => abrirModalProjeto('', alvo.dataset.id, alvo.dataset.nome),
   'save-project': salvarProjeto,
-  'delete-project': (alvo) => excluirProjeto(alvo.dataset.id),
   'toggle-project': (alvo) => alternarProjeto(alvo.dataset.id),
 
   'toggle-fav': (alvo) => alternarFavorito(alvo.dataset.item),
@@ -132,7 +128,6 @@ const acoes = {
   'new-task': (alvo) => abrirNovaTarefa(alvo.dataset.projeto),
   'edit-task': (alvo) => abrirEdicaoTarefa(alvo.dataset.id),
   'save-task': (alvo) => salvarTarefa(alvo),
-  'delete-task': (alvo) => excluirTarefa(alvo.dataset.id),
   'toggle-task': (alvo) => alternarStatusTarefa(alvo.dataset.id, alvo.dataset.status),
   'toggle-dep': (alvo) => alternarDependencia(alvo.dataset.id),
   'toggle-advanced': () => alternarAvancado(),
@@ -216,7 +211,7 @@ function debounce(fn, espera = 220) {
   };
 }
 
-/** Filtros mudaram: refaz a lista (ou o quadro, se for ele a tela aberta). */
+/** Filtros mudaram: refaz a lista da Estrutura. */
 function aplicarFiltrosEAtualizar() {
   lerFiltros();
   atualizarViewAtual();
@@ -226,8 +221,8 @@ function ligarCampos() {
   el('form-login')?.addEventListener('submit', fazerLogin);
   el('form-cadastro')?.addEventListener('submit', fazerCadastro);
 
-  ['filtro-busca', 'quadro-busca'].forEach((id) => el(id)?.addEventListener('input', debounce(aplicarFiltrosEAtualizar)));
-  ['filtro-status', 'filtro-prioridade', 'filtro-responsavel', 'filtro-prazo', 'filtro-etiqueta', 'filtro-concluidas', 'quadro-concluidas'].forEach((id) => {
+  el('filtro-busca')?.addEventListener('input', debounce(aplicarFiltrosEAtualizar));
+  ['filtro-status', 'filtro-prioridade', 'filtro-responsavel', 'filtro-prazo', 'filtro-etiqueta', 'filtro-concluidas'].forEach((id) => {
     el(id)?.addEventListener('change', aplicarFiltrosEAtualizar);
   });
 
@@ -318,7 +313,7 @@ function ligarCampos() {
 /* ============================================================
    ATALHOS DE TECLADO
    ============================================================ */
-const ATALHOS = { 1: 'dashboard', 2: 'pastas', 3: 'quadro', 4: 'calendario' };
+const ATALHOS = { 1: 'dashboard', 2: 'pastas', 3: 'calendario' };
 
 document.addEventListener('keydown', (evento) => {
   const digitando = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
@@ -349,12 +344,81 @@ hooks.aoAbrirNotificacoes = async () => {
   } catch (erro) { /* sem impacto na interface */ }
 };
 
+/* ============================================================
+   ATALHOS DA PESQUISA (círculos que saem da barra): filtros e ações de verdade, não links de navegação
+   ============================================================ */
+/** Círculo que liga/desliga UM filtro da Estrutura. `valor` pode ser função (o id do usuário só existe depois do login). */
+function atalhoDeFiltro(rotulo, icone, chave, valor, padrao = '') {
+  const alvo = () => (typeof valor === 'function' ? valor() : valor);
+  return {
+    rotulo,
+    icone,
+    ativo: () => state.filtros[chave] === alvo(),
+    acionar: () => definirFiltro(chave, state.filtros[chave] === alvo() ? padrao : alvo()),
+  };
+}
+
+function atalhosDaEstrutura() {
+  return [
+    atalhoDeFiltro('Minhas demandas', 'ph-user-circle', 'responsavel', () => state.usuario?.id),
+    atalhoDeFiltro('Atrasadas', 'ph-warning', 'prazo', 'atrasadas'),
+    atalhoDeFiltro('Vencem hoje', 'ph-hourglass', 'prazo', 'hoje'),
+    atalhoDeFiltro('Alta prioridade', 'ph-arrow-up', 'prioridade', 'Alta'),
+    atalhoDeFiltro('Em andamento', 'ph-spinner-gap', 'status', 'Em Andamento'),
+    atalhoDeFiltro('Mostrar concluídas', 'ph-check-circle', 'concluidas', 'recentes', 'ocultas'),
+    { rotulo: 'Limpar filtros', icone: 'ph-arrow-counter-clockwise', acionar: () => limparFiltros() },
+  ];
+}
+
+/** Círculo que preenche a barra com uma palavra (a lista filtra por ela); apertar de novo limpa. */
+function atalhoDeTexto(idCampo, rotulo, icone, palavra) {
+  const campo = () => el(idCampo);
+  return {
+    rotulo,
+    icone,
+    ativo: () => (campo()?.value || '').trim().toLowerCase() === palavra,
+    acionar: () => {
+      const c = campo();
+      c.value = c.value.trim().toLowerCase() === palavra ? '' : palavra;
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+  };
+}
+
+/** Círculos da pesquisa global (Ctrl+K): ir direto para o que mais se faz. */
+function atalhosGlobais() {
+  const naEstrutura = (chave, valor) => () => {
+    navegar('pastas');
+    limparFiltros();
+    definirFiltro(chave, typeof valor === 'function' ? valor() : valor);
+  };
+  return [
+    { rotulo: 'Minhas demandas', icone: 'ph-user-circle', acionar: naEstrutura('responsavel', () => state.usuario?.id) },
+    { rotulo: 'Demandas atrasadas', icone: 'ph-warning', acionar: naEstrutura('prazo', 'atrasadas') },
+    { rotulo: 'Vencem hoje', icone: 'ph-hourglass', acionar: naEstrutura('prazo', 'hoje') },
+    { rotulo: 'Alta prioridade', icone: 'ph-arrow-up', acionar: naEstrutura('prioridade', 'Alta') },
+    { rotulo: 'Nova pasta', icone: 'ph-folder-plus', acionar: () => abrirModalPasta() },
+    { rotulo: 'Trocar tema', icone: 'ph-moon', acionar: () => el('tema-toggle')?.click() },
+  ];
+}
+
 async function iniciar() {
   iniciarDock(el('dock'));
+  iniciarBotoesExcluir();
   // Pesquisa global (Ctrl+K) e o desenho Spotlight nas barras de filtro de cada tela.
-  iniciarSpotlight({ abrirTarefa: abrirEdicaoTarefa, navegar, renderEstrutura, modalAberto });
-  ['filtro-busca', 'quadro-busca', 'prontuario-busca', 'cadastro-busca', 'demanda-busca', 'tarefa-dependencias-busca']
-    .forEach((id) => melhorarBarraDePesquisa(el(id)));
+  iniciarSpotlight({ abrirTarefa: abrirEdicaoTarefa, navegar, renderEstrutura, modalAberto, atalhos: atalhosGlobais });
+  melhorarBarraDePesquisa(el('filtro-busca'), { sugestoes: true, atalhos: atalhosDaEstrutura() });
+  melhorarBarraDePesquisa(el('cadastro-busca'), { atalhos: [
+    atalhoDeTexto('cadastro-busca', 'Só cavalos', 'ph-truck', 'cavalo'),
+    atalhoDeTexto('cadastro-busca', 'Só carretas', 'ph-package', 'carreta'),
+    atalhoDeTexto('cadastro-busca', 'Veículos ocultos', 'ph-eye-slash', 'oculto'),
+  ] });
+  melhorarBarraDePesquisa(el('demanda-busca'), { atalhos: [
+    atalhoDeTexto('demanda-busca', 'Pendentes', 'ph-clock', 'pendente'),
+    atalhoDeTexto('demanda-busca', 'Em andamento', 'ph-spinner-gap', 'em andamento'),
+    atalhoDeTexto('demanda-busca', 'Concluídas', 'ph-check-circle', 'concluída'),
+  ] });
+  ['prontuario-busca', 'tarefa-dependencias-busca'].forEach((id) => melhorarBarraDePesquisa(el(id)));
   iniciarTemaToggle(el('tema-toggle'), { lerTema: temaAtual });
   // O tema escolhido e lembrado: primeiro o deste PC (vale ate no login); depois do login vale o da conta.
   try {

@@ -201,13 +201,6 @@ export async function alternarContaMestreUsuario(usuarioId, valorAtivo) {
       texto: 'Você vai perder a visão de todos os setores imediatamente. Outra Conta Mestre precisará te promover de novo se for engano.',
       acao: 'Remover meu acesso',
       perigo: true,
-      gulp: {
-        rotulo: 'Remover',
-        nome: 'Acesso de mestre',
-        meta: 'seu acesso',
-        executar: async () => {},
-        textos: { andamento: () => 'Removendo seu acesso…', feito: () => 'Acesso removido' },
-      },
     });
     if (!ok) {
       renderGerenciarUsuarios();

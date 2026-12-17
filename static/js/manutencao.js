@@ -850,7 +850,7 @@ let tipoCadastroAtivo = 'cavalo';
 function cadastroFiltrados() {
   const busca = (valor('cadastro-busca') || '').toLowerCase();
   if (!busca) return cadastroVeiculos;
-  return cadastroVeiculos.filter((v) => [v.placa, v.marca, v.modelo, v.cod, v.tipo]
+  return cadastroVeiculos.filter((v) => [v.placa, v.marca, v.modelo, v.cod, v.tipo, v.oculto ? 'oculto' : '']
     .filter(Boolean).join(' ').toLowerCase().includes(busca));
 }
 
@@ -1166,7 +1166,7 @@ export function criarAutocompletePlaca(inputId, listaId, aoSelecionar) {
  * Agendar Demanda — cria demandas de manutenção que são Tarefas de verdade
  * (backend/models.py: `Tarefa.veiculo_placa`), reaproveitando o MESMO editor
  * de Estrutura/Demandas - `abrirNovaTarefa`/`abrirEdicaoTarefa`/`salvarTarefa`
- * de `structure.js`, sem nenhuma cópia: mesmo Kanban, Calendário, automação
+ * de `structure.js`, sem nenhuma cópia: mesmo Calendário, automação
  * de status por data, dependências e etiquetas salvas. O backend resolve
  * sozinho o Projeto onde essas tarefas moram (auto-provisionado dentro da
  * Pasta do setor Manutenção) - esta seção só cuida da tabela de listagem e
@@ -1184,7 +1184,7 @@ function badgeStatusTarefa(status) {
 function demandasFiltradas() {
   const busca = (valor('demanda-busca') || '').toLowerCase();
   if (!busca) return demandas;
-  return demandas.filter((d) => [d.veiculo_placa, d.titulo].filter(Boolean).join(' ').toLowerCase().includes(busca));
+  return demandas.filter((d) => [d.veiculo_placa, d.titulo, d.status?.nome, d.responsavel_nome].filter(Boolean).join(' ').toLowerCase().includes(busca));
 }
 
 function renderTabelaDemandas() {

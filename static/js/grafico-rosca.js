@@ -191,7 +191,8 @@ export function criarRosca(canvas, {
       maintainAspectRatio: false,
       cutout,
       layout: { padding: { top: 4, left: 6, right: 6, bottom: 10 } }, // folga para a sombra que cai 8px
-      animation: { duration: 420, easing: 'easeOutQuart' },
+      // Entrada lenta e bem visível: a rosca gira abrindo do topo, fatia a fatia, em ~1,6 s.
+      animation: { duration: 1600, easing: 'easeOutCubic', animateRotate: true, animateScale: false },
       plugins: {
         legend: {
           display: legenda && !vazio,

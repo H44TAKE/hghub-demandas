@@ -48,8 +48,8 @@
       <p>Pastas, projetos e tarefas da operação em um só lugar: prazos visíveis, responsáveis definidos e histórico de tudo que foi feito.</p>
       <div class="login__stats">
         <div class="login__stat">
-          <strong>Kanban</strong>
-          <span>Fluxo visual</span>
+          <strong>Pastas</strong>
+          <span>Tudo organizado</span>
         </div>
         <div class="login__stat">
           <strong>Prazos</strong>
@@ -146,16 +146,10 @@
         <span class="dock-label">Estrutura <kbd>2</kbd></span>
       </div>
       <div class="dock-icon">
-        <button type="button" class="dock-tile" data-action="nav" data-view="quadro" aria-label="Quadro">
-          <i class="ph ph-kanban"></i>
-        </button>
-        <span class="dock-label">Quadro <kbd>3</kbd></span>
-      </div>
-      <div class="dock-icon">
         <button type="button" class="dock-tile" data-action="nav" data-view="calendario" aria-label="Calendário">
           <i class="ph ph-calendar-blank"></i>
         </button>
-        <span class="dock-label">Calendário <kbd>4</kbd></span>
+        <span class="dock-label">Calendário <kbd>3</kbd></span>
       </div>
       <div class="dock-icon hidden" id="nav-manutencao-bloco">
         <button type="button" class="dock-tile" data-action="nav" data-view="manutencao" aria-label="Frota &amp; Manutenção">
@@ -362,7 +356,7 @@
         </div>
 
         <div class="filters">
-          <div class="input-icon filters__search">
+          <div class="input-icon filters__search filters__search--linha">
             <i class="ph ph-magnifying-glass"></i>
             <input type="search" id="filtro-busca" class="input" placeholder="Buscar por título, descrição, responsável, cidade, projeto, etiqueta..." aria-label="Buscar demandas">
           </div>
@@ -408,24 +402,6 @@
         </div>
 
         <div class="folder-list" id="lista-pastas"></div>
-      </section>
-
-      <!-- ---------- QUADRO ---------- -->
-      <section id="view-quadro" class="view view--full hidden">
-        <div class="view__bar">
-          <p class="view__hint"><i class="ph ph-hand-grabbing"></i> Arraste os cartões entre as colunas para mudar o status.</p>
-          <div class="input-icon filters__search" style="max-width:280px">
-            <i class="ph ph-magnifying-glass"></i>
-            <input type="search" id="quadro-busca" class="input" placeholder="Buscar no quadro..." aria-label="Buscar no quadro">
-          </div>
-          <select id="quadro-concluidas" class="select select--auto" aria-label="Demandas concluídas">
-            <option value="ocultas">Ocultar concluídas</option>
-            <option value="recentes">Mostrar concluídas</option>
-            <option value="todas">Incluir arquivadas (+90 dias)</option>
-          </select>
-          <span id="quadro-aviso-concluidas" class="hidden"></span>
-        </div>
-        <div class="board" id="kanban-board"></div>
       </section>
 
       <!-- ---------- CALENDÁRIO ---------- -->
@@ -655,7 +631,7 @@
             <div class="card empty hidden" id="demanda-vazio">
               <div class="empty__icon"><i class="ph ph-calendar-plus"></i></div>
               <p class="empty__title">Nenhuma demanda agendada</p>
-              <p class="empty__text">Clique em "Agendar Demanda" para programar a próxima manutenção de um veículo - ela aparece aqui, no Kanban, no Calendário e no Prontuário dele.</p>
+              <p class="empty__text">Clique em "Agendar Demanda" para programar a próxima manutenção de um veículo - ela aparece aqui, no Calendário e no Prontuário dele.</p>
             </div>
           </div>
         </div>
@@ -947,9 +923,7 @@
 
     <div class="modal__foot modal__foot--split">
       <div style="display:flex;align-items:center;gap:6px">
-        <button class="icon-btn icon-btn--danger hidden" id="tarefa-excluir-btn" data-action="delete-task" data-id="" aria-label="Excluir demanda" title="Excluir demanda">
-          <i class="ph ph-trash"></i>
-        </button>
+        <span class="gp-slot gp-slot--esq hidden" id="tarefa-excluir-btn" data-gulp-excluir="tarefa" data-id=""></span>
         <button class="btn btn--ghost btn--sm" data-action="toggle-advanced">
           <i class="ph ph-caret-down" id="icone-avancado"></i>
           <span id="rotulo-avancado">Mais opções</span>

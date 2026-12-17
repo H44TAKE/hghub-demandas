@@ -8,7 +8,6 @@ import {
   todasAsTarefas, venceEm, diasAte, dataBR, plural, cortar,
 } from './state.js';
 import { trocarTemaComDissolucao } from './tema-toggle.js';
-import { criarBotaoGulp } from './botao-gulp.js';
 
 /* Ganchos preenchidos pelo main.js para evitar dependência circular com a API. */
 export const hooks = {
@@ -141,13 +140,6 @@ export function fecharModal(id) {
       texto: 'Esta demanda tem alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.',
       acao: 'Descartar',
       perigo: true,
-      gulp: {
-        rotulo: 'Descartar',
-        nome: 'Alterações',
-        meta: 'não salvas',
-        executar: async () => {},
-        textos: { andamento: (n) => `Descartando ${n.toLowerCase()}…`, feito: () => 'Alterações descartadas' },
-      },
     }).then((confirmado) => {
       if (confirmado) fecharModalImediato(id);
     });
@@ -200,13 +192,8 @@ document.addEventListener('keydown', (evento) => {
 });
 
 /* ---------- CONFIRMAÇÃO ---------- */
-/**
- * Pergunta de confirmação. Com `gulp`, o botão de confirmar é o Gulp (botao-gulp.js): em vez de uma resposta
- * sim/não, ele EXECUTA a ação enquanto anima (`gulp.executar`, uma Promise) e só então fecha o modal. Se a ação
- * falhar, o botão desenrola de volta e o modal continua aberto para tentar de novo. É o padrão de todo "apagar".
- *   gulp: { rotulo: 'Excluir', nome: 'Pasta RH', meta: 'pasta', executar: async () => {...}, textos?: { andamento(n), feito(n) } }
- */
-export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false, gulp = null }) {
+/** Pergunta de confirmação (Promise<boolean>). A animação do Gulp NÃO acontece aqui: fica no botão de excluir. */
+export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false }) {
   return new Promise((resolve) => {
     const modal = document.createElement('div');
     modal.className = 'modal';
@@ -226,13 +213,10 @@ export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false, g
           </div>
         </div>
         <div class="modal__body"><p style="font-size:13.5px;color:var(--text-2);line-height:1.6">${escapar(texto)}</p></div>
-        ${gulp ? `<div class="modal__foot modal__foot--gulp">
-          <button class="btn btn--ghost" data-confirm="nao">Cancelar</button>
-          <div class="modal__gulp" data-gulp></div>
-        </div>` : `<div class="modal__foot">
+        <div class="modal__foot">
           <button class="btn btn--secondary" data-confirm="nao">Cancelar</button>
           <button class="btn ${perigo ? 'btn--danger' : 'btn--primary'}" data-confirm="sim">${escapar(acao)}</button>
-        </div>`}
+        </div>
       </div>
     `;
 
@@ -249,19 +233,6 @@ export function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false, g
       const escolha = evento.target.closest('[data-confirm]');
       if (escolha) finalizar(escolha.dataset.confirm === 'sim');
     });
-
-    if (gulp) {
-      // O foco inicial fica no "Cancelar" (primeiro no DOM): Enter logo depois de abrir nunca apaga nada.
-      criarBotaoGulp(modal.querySelector('[data-gulp]'), {
-        rotulo: gulp.rotulo || 'Excluir',
-        nome: gulp.nome || '',
-        meta: gulp.meta || '',
-        acento: 'var(--red)',
-        aoExecutar: gulp.executar,
-        aoConcluir: () => finalizar(true),
-        textos: gulp.textos || { andamento: (n) => `Excluindo ${n}…`, feito: (n) => `${n} excluído` },
-      });
-    }
 
     // Esc fecha o modal pela pilha; o nó órfão precisa sumir junto.
     const observador = new MutationObserver(() => {
@@ -300,7 +271,6 @@ const TITULOS = {
   meudia: ['Meu dia', 'O que é seu e precisa de atenção.'],
   dashboard: ['Visão geral', 'Métricas e prazos da operação.'],
   pastas: ['Estrutura', 'Pastas, projetos e demandas da equipe.'],
-  quadro: ['Quadro', 'Gestão visual do fluxo de trabalho.'],
   calendario: ['Calendário', 'Vencimentos distribuídos no mês.'],
   manutencao: ['Frota & Manutenção', 'Revisões e trocas de óleo em dia.'],
 };

@@ -1375,7 +1375,7 @@ def _projeto_agenda_manutencao():
 def api_manutencao_demandas_listar():
     """Demandas agendadas na tela "Agendar Demanda" - todas, ou só de uma
     placa (`?placa=XXX`, é assim que o Prontuário do Veículo mostra "Demandas
-    agendadas" para aquele veículo). São Tarefas de verdade (mesmo Kanban,
+    agendadas" para aquele veículo). São Tarefas de verdade (mesmo Calendário,
     Calendário, dependências e etiquetas de Estrutura/Demandas - o próprio
     `#modal-tarefa` de lá é reaproveitado tal e qual, ver `abrirNovaTarefa`/
     `abrirEdicaoTarefa` em `structure.js`), só filtradas pelo campo

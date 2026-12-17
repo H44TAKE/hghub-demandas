@@ -1,9 +1,10 @@
 /**
  * Estrutura organizacional: pastas, projetos, tarefas e o editor de demandas.
- * Também exporta as ações de tarefa reaproveitadas pelo quadro e pelo calendário.
+ * Também exporta as ações de tarefa reaproveitadas pelo calendário.
  */
 
 import { api, carregarDados } from './api.js';
+import { criarBotaoGulp } from './botao-gulp.js';
 import {
   state, el, qs, valor, definirValor, mostrar, escapar, cortar, plural,
   avatarHTML, dataBR, paraData, venceEm, diasAte, normalizar, todasAsTarefas, buscarTarefa,
@@ -29,13 +30,13 @@ export async function sincronizar() {
 const CHAVE_FILTROS = 'hg_filtros';
 const DIAS_ARQUIVO = 90;           // concluidas ha mais que isso viram "arquivadas" (somem da lista, nada e apagado)
 const CONTROLES = {
-  busca: ['filtro-busca', 'quadro-busca'],
+  busca: ['filtro-busca'],
   status: ['filtro-status'],
   prioridade: ['filtro-prioridade'],
   responsavel: ['filtro-responsavel'],
   prazo: ['filtro-prazo'],
   etiqueta: ['filtro-etiqueta'],
-  concluidas: ['filtro-concluidas', 'quadro-concluidas'],
+  concluidas: ['filtro-concluidas'],
 };
 let filtrosRestaurados = false;
 
@@ -43,7 +44,7 @@ function gravarFiltros() {
   try { localStorage.setItem(CHAVE_FILTROS, JSON.stringify(state.filtros)); } catch (e) { /* modo privado */ }
 }
 
-/** Mostra nos controles (da lista E do quadro) o que esta em `state.filtros`. */
+/** Mostra nos controles da lista o que esta em `state.filtros`. */
 function sincronizarControles() {
   Object.entries(CONTROLES).forEach(([chave, ids]) => ids.forEach((id) => {
     const campo = el(id);
@@ -82,6 +83,14 @@ export function aplicarFiltros() {
 export function limparFiltros() {
   state.filtros = { busca: '', status: '', prioridade: '', responsavel: '', prazo: '', etiqueta: '',
     concluidas: state.filtros.concluidas };
+  sincronizarControles();
+  gravarFiltros();
+  renderEstrutura();
+}
+
+/** Liga/desliga UM filtro da Estrutura (usado pelos círculos da barra de pesquisa e pela pesquisa global). */
+export function definirFiltro(chave, valor) {
+  state.filtros = { ...state.filtros, [chave]: valor };
   sincronizarControles();
   gravarFiltros();
   renderEstrutura();
@@ -243,9 +252,7 @@ function htmlTarefa(tarefa) {
         <button class="icon-btn" data-action="edit-task" data-id="${escapar(tarefa.id)}" aria-label="Editar demanda">
           <i class="ph ph-pencil-simple"></i>
         </button>
-        <button class="icon-btn icon-btn--danger" data-action="delete-task" data-id="${escapar(tarefa.id)}" aria-label="Excluir demanda">
-          <i class="ph ph-trash"></i>
-        </button>
+        <span class="gp-slot" data-gulp-excluir="tarefa" data-id="${escapar(tarefa.id)}"></span>
       </div>
     </div>`;
 }
@@ -292,9 +299,7 @@ function htmlProjeto(projeto, tarefasVisiveis) {
           <button class="icon-btn" data-action="edit-project" data-id="${escapar(projeto.id)}" data-nome="${escapar(projeto.nome)}" aria-label="Renomear projeto">
             <i class="ph ph-pencil-simple"></i>
           </button>
-          <button class="icon-btn icon-btn--danger" data-action="delete-project" data-id="${escapar(projeto.id)}" aria-label="Excluir projeto">
-            <i class="ph ph-trash"></i>
-          </button>
+          <span class="gp-slot" data-gulp-excluir="projeto" data-id="${escapar(projeto.id)}"></span>
         </div>
       </div>
 
@@ -338,9 +343,7 @@ function htmlPasta(pasta, projetosVisiveis) {
           <button class="icon-btn" data-action="edit-folder" data-id="${escapar(pasta.id)}" data-nome="${escapar(pasta.nome)}" data-cor="${escapar(cor)}" data-setor="${escapar(pasta.setor || '')}" aria-label="Editar pasta">
             <i class="ph ph-pencil-simple"></i>
           </button>
-          <button class="icon-btn icon-btn--danger" data-action="delete-folder" data-id="${escapar(pasta.id)}" aria-label="Excluir pasta">
-            <i class="ph ph-trash"></i>
-          </button>
+          <span class="gp-slot" data-gulp-excluir="pasta" data-id="${escapar(pasta.id)}"></span>
         </div>
       </div>
 
@@ -521,25 +524,6 @@ export async function salvarPasta() {
   } catch (erro) { /* toast já exibido */ }
 }
 
-export async function excluirPasta(id) {
-  const pasta = state.dados.pastas.find((p) => p.id === id);
-  await confirmar({
-    titulo: 'Excluir pasta',
-    texto: `A pasta "${pasta?.nome || ''}" e todos os projetos e demandas dentro dela serão removidos permanentemente.`,
-    perigo: true,
-    gulp: {
-      rotulo: 'Excluir',
-      nome: pasta?.nome || 'Pasta',
-      meta: 'pasta',
-      executar: async () => { // se falhar, a API já avisou (toast) e o botão desenrola de volta
-        await api.excluirPasta(id);
-        await sincronizar();
-        toast('Pasta excluída', 'A estrutura foi atualizada.');
-      },
-    },
-  });
-}
-
 /* ============================================================
    PROJETO
    ============================================================ */
@@ -568,25 +552,6 @@ export async function salvarProjeto() {
     await sincronizar();
     toast(id ? 'Projeto renomeado' : 'Projeto criado', nome);
   } catch (erro) { /* toast já exibido */ }
-}
-
-export async function excluirProjeto(id) {
-  const projeto = state.dados.pastas.flatMap((p) => p.projetos || []).find((p) => p.id === id);
-  await confirmar({
-    titulo: 'Excluir projeto',
-    texto: 'Todas as demandas deste projeto serão removidas permanentemente.',
-    perigo: true,
-    gulp: {
-      rotulo: 'Excluir',
-      nome: projeto?.nome || 'Projeto',
-      meta: 'projeto',
-      executar: async () => {
-        await api.excluirProjeto(id);
-        await sincronizar();
-        toast('Projeto excluído', 'A estrutura foi atualizada.');
-      },
-    },
-  });
 }
 
 /* ============================================================
@@ -797,7 +762,7 @@ export function abrirNovaTarefa(projetoId, veiculoPlaca) {
   const ehDemandaDeManutencao = veiculoPlaca !== undefined;
   el('titulo-tarefa').textContent = ehDemandaDeManutencao ? 'Agendar Demanda' : 'Nova demanda';
   el('subtitulo-tarefa').textContent = ehDemandaDeManutencao
-    ? 'Vira uma demanda de verdade: aparece no Kanban, no Calendário e no Prontuário do veículo'
+    ? 'Vira uma demanda de verdade: aparece no Calendário e no Prontuário do veículo'
     : 'Descreva o que precisa ser feito';
   definirValor('tarefa-id', '');
   definirValor('tarefa-projeto-id', projetoId || '');
@@ -939,26 +904,88 @@ export async function salvarTarefa(botao) {
   }
 }
 
-export async function excluirTarefa(id) {
-  const tarefa = buscarTarefa(id);
-  await confirmar({
-    titulo: 'Excluir demanda',
-    texto: `"${tarefa?.titulo || 'Esta demanda'}" será removida permanentemente, junto com anexos, comentários e histórico.`,
-    perigo: true,
-    gulp: {
-      rotulo: 'Excluir',
-      nome: tarefa?.titulo || 'Demanda',
-      meta: 'demanda',
-      executar: async () => {
-        await api.excluirTarefa(id);
-        instantaneoTarefa = null;
-        fecharModal('modal-tarefa');
-        await sincronizar();
-        toast('Demanda excluída', 'A lista foi atualizada.');
-        if (tarefa?.veiculo_placa) recarregarDemandas();
-      },
+/* ============================================================
+   EXCLUSÃO — o botão Gulp (lixeira que expande no hover) é a própria lixeira da interface.
+   Fluxo: clicar abre a confirmação normal; confirmando, a animação toda roda NO botão enquanto a API apaga;
+   só quando a animação termina a lista é atualizada. Se a API recusar, o botão desenrola de volta (e a API já avisa).
+   ============================================================ */
+const EXCLUSOES = {
+  pasta: {
+    contexto: (id) => state.dados.pastas.find((p) => p.id === id),
+    confirmar: (pasta) => confirmar({
+      titulo: 'Excluir pasta',
+      texto: `A pasta "${pasta?.nome || ''}" e todos os projetos e demandas dentro dela serão removidos permanentemente.`,
+      acao: 'Excluir',
+      perigo: true,
+    }),
+    apagar: (id) => api.excluirPasta(id),
+    depois: async () => {
+      await sincronizar();
+      toast('Pasta excluída', 'A estrutura foi atualizada.');
     },
+  },
+  projeto: {
+    contexto: (id) => state.dados.pastas.flatMap((p) => p.projetos || []).find((p) => p.id === id),
+    confirmar: () => confirmar({
+      titulo: 'Excluir projeto',
+      texto: 'Todas as demandas deste projeto serão removidas permanentemente.',
+      acao: 'Excluir',
+      perigo: true,
+    }),
+    apagar: (id) => api.excluirProjeto(id),
+    depois: async () => {
+      await sincronizar();
+      toast('Projeto excluído', 'A estrutura foi atualizada.');
+    },
+  },
+  tarefa: {
+    contexto: (id) => buscarTarefa(id),
+    confirmar: (tarefa) => confirmar({
+      titulo: 'Excluir demanda',
+      texto: `"${tarefa?.titulo || 'Esta demanda'}" será removida permanentemente, junto com anexos, comentários e histórico.`,
+      acao: 'Excluir',
+      perigo: true,
+    }),
+    apagar: (id) => api.excluirTarefa(id),
+    depois: async (tarefa) => {
+      instantaneoTarefa = null;
+      fecharModal('modal-tarefa');
+      await sincronizar();
+      toast('Demanda excluída', 'A lista foi atualizada.');
+      if (tarefa?.veiculo_placa) recarregarDemandas();
+    },
+  },
+};
+
+function montarBotaoExcluir(slot) {
+  const def = EXCLUSOES[slot.dataset.gulpExcluir];
+  if (!def || slot.dataset.pronto) return;
+  slot.dataset.pronto = '1';
+  let contexto = null;
+  criarBotaoGulp(slot, {
+    mini: true,
+    rotulo: 'Excluir',
+    acento: 'var(--red)',
+    // o id é lido na hora do clique: o botão do editor é um só e troca de demanda a cada abertura
+    confirmarAntes: () => {
+      contexto = def.contexto(slot.dataset.id);
+      return def.confirmar(contexto);
+    },
+    aoExecutar: () => def.apagar(slot.dataset.id),
+    aoConcluir: () => def.depois(contexto),
   });
+}
+
+/** Liga o Gulp em toda lixeira `[data-gulp-excluir]` — as que já existem e as que as telas desenharem depois. */
+export function iniciarBotoesExcluir() {
+  const varrer = () => document.querySelectorAll('[data-gulp-excluir]:not([data-pronto])').forEach(montarBotaoExcluir);
+  varrer();
+  let agendado = false;
+  new MutationObserver(() => {
+    if (agendado) return;
+    agendado = true;
+    queueMicrotask(() => { agendado = false; varrer(); });
+  }).observe(document.body, { childList: true, subtree: true });
 }
 
 export async function alternarStatusTarefa(id, novoStatus) {

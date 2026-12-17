@@ -46,6 +46,9 @@ let contador = 0;
  * @param {number} [opcoes.latencia]    tempo simulado quando não há `aoExecutar`
  * @param {number} [opcoes.desfazerMs]  quanto tempo o "Desfazer" fica disponível
  * @param {() => Promise<void>|void} [opcoes.aoExecutar]
+ * @param {boolean} [opcoes.mini]             versão compacta (lixeira das listas): só a lixeira, abre no hover mostrando o rótulo
+ * @param {() => Promise<boolean>|boolean} [opcoes.confirmarAntes]  pergunta antes de animar (ex.: o popup de confirmação);
+ *                                         se devolver falso o botão não faz nada
  * @param {(erro: unknown) => void} [opcoes.aoFalhar]
  * @param {() => void} [opcoes.aoDesfazer]
  * @param {() => void} [opcoes.aoConcluir]  o anel fechou e a linha já mostra o resultado (antes de a pílula voltar)
@@ -53,7 +56,7 @@ let contador = 0;
  */
 export function criarBotaoGulp(conteiner, {
   rotulo = 'Apagar', nome = '', meta = '', acento = '', latencia = 560, desfazerMs = 6000,
-  aoExecutar, aoFalhar, aoDesfazer, aoConcluir, textos = {},
+  aoExecutar, aoFalhar, aoDesfazer, aoConcluir, textos = {}, mini = false, confirmarAntes,
 } = {}) {
   const idClip = `gp-clip-${++contador}`;
   const letras = [...rotulo];
@@ -72,7 +75,7 @@ export function criarBotaoGulp(conteiner, {
   let metaAtual = meta;
 
   conteiner.innerHTML = `
-    <div class="gp-root"${acento ? ` style="--gp-accent:${escapar(acento)}"` : ''}>
+    <div class="gp-root${mini ? ' gp-root--mini' : ''}"${acento ? ` style="--gp-accent:${escapar(acento)}"` : ''}>
       <p class="gp-file" data-mode="item"></p>
       <span class="gp" data-state="idle" data-disabled="false">
         <span class="gp__body">
@@ -156,6 +159,17 @@ export function criarBotaoGulp(conteiner, {
   const medir = () => {
     if (estado === 'idle') raiz.style.setProperty('--w', `${botao.getBoundingClientRect().width}px`);
   };
+  /* Versão compacta: o rótulo abre até a largura real do texto (transição de largura exata, sem "chute" em em). */
+  const medirRotulo = () => {
+    const w = raiz.querySelector('.gp__label').scrollWidth;
+    if (w > 0) raiz.style.setProperty('--rw', `${Math.ceil(w) + 1}px`);
+  };
+  if (mini) {
+    medirRotulo();
+    document.fonts?.ready?.then(medirRotulo);
+    raiz.addEventListener('pointerenter', medirRotulo);
+    raiz.addEventListener('focusin', medirRotulo);
+  }
   const observador = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null;
   observador?.observe(botao);
   medir();
@@ -180,9 +194,20 @@ export function criarBotaoGulp(conteiner, {
     if (pousadas >= letras.length) todasDentro?.();
   });
 
+  let aguardando = false;
   async function pressionar() {
-    if (estado !== 'idle' || modo !== 'item') return;
+    if (estado !== 'idle' || modo !== 'item' || aguardando) return;
     const rm = reduzirMovimento();
+    if (confirmarAntes) {
+      // O popup de confirmação abre por cima: o botão fica aberto (data-wait) até a resposta, mesmo sem o mouse em cima.
+      aguardando = true;
+      gp.dataset.wait = '1';
+      let ok = false;
+      try { ok = await confirmarAntes(); } catch (erro) { ok = false; }
+      aguardando = false;
+      if (!ok || !vivo) { delete gp.dataset.wait; return; }
+      medir();
+    }
     const alvo = nomeAtual;
     pousadas = 0;
     definirNivel(0);
@@ -195,6 +220,7 @@ export function criarBotaoGulp(conteiner, {
       .then(() => ({ ok: true }), (erro) => ({ ok: false, erro }));
 
     ir('eat');
+    delete gp.dataset.wait;
     const tempoComer = T.voo0 + letras.length * T.intervalo + T.voo;
     await new Promise((resolver) => {
       todasDentro = resolver;
