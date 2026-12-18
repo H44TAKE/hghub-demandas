@@ -42,10 +42,11 @@
 @keyframes toc-sheet-in{from{transform:translateY(-12px) scale(1.045) rotate(-1deg);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
 
 .toc-layer{transform-origin:0 0;transition:transform .72s cubic-bezier(.22,.82,.2,1)}
-.toc-cell{position:relative;transition:filter .5s ease,transform .72s cubic-bezier(.22,.82,.2,1)}
+.toc-cell{position:relative;transition:transform .72s cubic-bezier(.22,.82,.2,1)}
 .toc-cell[data-active="true"]{transform:scale(var(--toc-k,1))}
-.toc-soft{transition:filter .5s ease}
-.toc-layer[data-zoom="true"] .toc-soft,.toc-layer[data-zoom="true"] .toc-cell:not([data-active="true"]){filter:blur(var(--toc-gb,3px))}
+/* (extra do app, desempenho) o original desfocava CADA célula e cada faixa com `filter` animado (45 filtros ao mesmo
+   tempo, o que travava o zoom no dia). Agora o vidro (.toc-glass, que fica entre o resto e o dia aberto) desfoca tudo
+   o que está atrás com UM só backdrop-filter, e só o opacity dele é animado. */
 .toc-hit{position:absolute;inset:2px;border:0;padding:0;background:transparent;border-radius:12px;outline:none;cursor:pointer;transition:background-color .2s ease}
 .toc-hit:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
 .toc-hit:focus-visible{box-shadow:0 0 0 2px var(--toc-accent)}
@@ -62,7 +63,7 @@
 .toc-cell[data-active="true"]::before{content:"";position:absolute;inset:1px;border-radius:5px;opacity:0;transition:opacity .45s ease;background:linear-gradient(140deg,color-mix(in srgb,currentColor 9%,transparent),color-mix(in srgb,currentColor 2%,transparent) 55%);box-shadow:0 0 0 .5px color-mix(in srgb,currentColor 18%,transparent),inset 0 .6px 0 rgba(255,255,255,.55),inset 0 -.5px 0 rgba(0,0,0,.08),0 6px 12px -6px rgba(0,0,0,.45)}
 .toc-layer[data-zoom="true"] .toc-cell[data-active="true"]::before{opacity:1}
 
-.toc-glass{position:absolute;inset:-80px;z-index:2;opacity:0;pointer-events:none;overflow:hidden;transition:opacity .5s ease}
+.toc-glass{position:absolute;inset:-80px;z-index:2;opacity:0;pointer-events:none;overflow:hidden;transition:opacity .5s ease;-webkit-backdrop-filter:blur(var(--toc-gb,3px));backdrop-filter:blur(var(--toc-gb,3px))}
 .toc-layer[data-zoom="true"] .toc-glass{opacity:1;pointer-events:auto}
 .toc-glass::after{content:"";position:absolute;inset:0;transform:translateX(-75%);background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.26) 50%,transparent 58%)}
 .toc-layer[data-zoom="true"] .toc-glass::after{animation:toc-sheen .95s .08s ease-out both}
@@ -473,6 +474,7 @@
 .toc-scaler { max-width: 100%; }
 .toc-root[data-fill] { max-width: none; margin: 0; }
 /* "+N" do adesivo: clicável no dia aberto (lista todas as demandas do dia) */
+.toc-measure .toc-slot, .toc-measure .toc-num, .toc-measure .toc-cell { transition: none !important; }
 .toc-stack-count { border: 0; cursor: pointer; pointer-events: auto; transition: transform .2s cubic-bezier(.3,1.4,.4,1), filter .2s ease; }
 .toc-stack-count:hover { transform: scale(1.12); filter: brightness(1.08); }
 .toc-stack-count:active { transform: scale(.96); }

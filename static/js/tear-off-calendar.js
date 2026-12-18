@@ -186,7 +186,8 @@ function slab(outline, x, right) {
  * @param {boolean} init.hint       Dá um puxãozinho para mostrar que dá para destacar
  * @param {boolean} init.locked     Sem rasgar enquanto um dia está aberto
  * @param {Node} init.main          A folha
- * @param {Node} init.loose         Cópia parada da folha: vira a parte que fica solta e cai
+ * @param {() => Node} init.needLoose  (extra do app) Monta a cópia parada da folha SÓ quando ela é preciso: vira a parte
+ *                                     que fica solta e cai. Antes disso é um marcador vazio, e a folha nasce com metade do DOM.
  * @param {string} init.stubShape   Forma do papel que fica sob a tira quando esta folha sai
  * @param {(idx: number) => void} init.onTorn
  * @param {(idx: number) => void} init.onFallen
@@ -206,7 +207,14 @@ function createSheetLayer(init) {
   const bits = mk('div', { class: 'toc-fill toc-nopt', 'aria-hidden': 'true' });
 
   sheet.append(init.main, mk('span', { 'aria-hidden': 'true', class: 'toc-perf', style: `top:${TEAR_Y - 1}px` }));
-  flap.append(init.loose, mk('span', { class: 'toc-perf', style: `top:${TEAR_Y - 1}px` }), tint, crease);
+  const loosePlaceholder = mk('div', { class: 'toc-fill' });
+  let looseReady = false;
+  const ensureLoose = () => {
+    if (looseReady) return;
+    looseReady = true;
+    loosePlaceholder.replaceWith(init.needLoose());
+  };
+  flap.append(loosePlaceholder, mk('span', { class: 'toc-perf', style: `top:${TEAR_Y - 1}px` }), tint, crease);
   flapWrap.append(flap);
   stub.append(stubPaper);
   wrap.append(sheet, flapWrap, stub, bits);
@@ -291,6 +299,7 @@ function createSheetLayer(init) {
     // the part that is still attached stays where it is
     fixed.style.clipPath = right ? `inset(0 ${(s.w - x).toFixed(1)}px 0 0)` : `inset(0 0 0 ${x.toFixed(1)}px)`;
     // the loose part hangs from the point where the tear has got to
+    ensureLoose();
     fw.style.visibility = 'visible';
     fw.style.filter = `drop-shadow(${(right ? -5 : 5) * lift}px ${(4 + 9 * lift).toFixed(1)}px ${(5 + 15 * lift).toFixed(1)}px rgba(0,0,0,${(0.14 + 0.2 * lift).toFixed(2)}))`;
     fl.style.clipPath = slab(s.outline, x, right);
@@ -326,6 +335,7 @@ function createSheetLayer(init) {
     s.fom = sign() * 55;
     s.ft = 0;
     s.mode = 'fall';
+    ensureLoose();
     sheet.style.visibility = 'hidden';
     flap.style.transformOrigin = '50% 50%';
     crease.style.background = 'none';
@@ -897,9 +907,15 @@ function createSheetFace(first) {
   };
 
   /* ---- o que depende do tamanho da grade: post-its proporcionais à célula ---- */
+  let measureTimer = 0;
   const measureNotes = () => {
     const cw = grid.clientWidth / 7;
     const ch = grid.clientHeight / 6;
+    // (extra do app) medir não pode animar: sem isto, ao abrir a tela todos os post-its "crescem" de .2 até o
+    // tamanho real ao mesmo tempo (dezenas de transições pesadas), o que travava a entrada no Calendário.
+    layer.classList.add('toc-measure');
+    window.clearTimeout(measureTimer);
+    measureTimer = window.setTimeout(() => layer.classList.remove('toc-measure'), 120);
     layer.style.setProperty('--toc-ns', String((Math.min(cw, ch) * 0.66) / 160));
     // while a day is open its note sits in the lower right of the enlarged cell
     const open = Math.min(ch * 0.8, cw * 0.62);
@@ -1677,7 +1693,7 @@ export function createTearOffCalendar(host, initialProps = {}) {
       if (!wanted.includes(idx)) {
         item.layer.destroy();
         item.main.destroy();
-        item.loose.destroy();
+        item.loose?.destroy();
         layers.delete(idx);
       }
     }
@@ -1689,17 +1705,23 @@ export function createTearOffCalendar(host, initialProps = {}) {
       let item = layers.get(idx);
       if (!item) {
         const main = createSheetFace(faceProps(m, role, isTop, false));
-        const loose = createSheetFace(faceProps(m, role, isTop, true));
-        const layer = createSheetLayer({ idx, role, enter: S.entering === idx, hint: idx === 0, locked: !!S.zoomKey, main: main.el, loose: loose.el, stubShape, onTorn: handleTorn, onFallen: handleFallen });
-        item = { layer, main, loose };
+        const needLoose = () => {
+          const mm = new Date(base.getFullYear(), base.getMonth() + idx, 1);
+          const rr = idx < S.index ? 'falling' : idx === S.index ? 'top' : 'under';
+          const face = createSheetFace(faceProps(mm, rr, rr === 'top', true));
+          item.loose = face;
+          face.mount();
+          return face.el;
+        };
+        const layer = createSheetLayer({ idx, role, enter: S.entering === idx, hint: idx === 0, locked: !!S.zoomKey, main: main.el, needLoose, stubShape, onTorn: handleTorn, onFallen: handleFallen });
+        item = { layer, main, loose: null };
         layers.set(idx, item);
         pad.insertBefore(layer.el, stubsHost);
         layer.mount();
         main.mount();
-        loose.mount();
       }
       item.main.update(faceProps(m, role, isTop, false));
-      item.loose.update(faceProps(m, role, isTop, true));
+      item.loose?.update(faceProps(m, role, isTop, true));
       item.layer.update({ role, locked: !!S.zoomKey, stubShape });
     });
 
@@ -1751,7 +1773,7 @@ export function createTearOffCalendar(host, initialProps = {}) {
       for (const [, item] of layers) {
         item.layer.destroy();
         item.main.destroy();
-        item.loose.destroy();
+        item.loose?.destroy();
       }
       layers.clear();
       scaler.remove();

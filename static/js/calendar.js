@@ -63,6 +63,13 @@ function porImportancia(a, b) {
 let calendario = null;
 let observadorDoTema = null;
 
+/** Monta o calendário nos bastidores (tela ainda escondida) para que a primeira visita à aba não precise construí-lo. */
+export function aquecerCalendario() {
+  if (!calendario) renderCalendario();
+  // a fonte dos post-its (Caveat, declarada pelo componente) só seria baixada ao aparecer na tela: pede agora
+  ['600 24px Caveat', '400 16px "Phosphor-Bold"'].forEach((fonte) => document.fonts?.load(fonte).catch(() => {}));
+}
+
 /** Cria o calendário na primeira vez; nas seguintes só atualiza os adesivos (não desfaz folhas já destacadas). */
 export function renderCalendario() {
   const hospedeiro = el('cal-host');

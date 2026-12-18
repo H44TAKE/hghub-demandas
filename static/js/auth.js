@@ -25,6 +25,7 @@ async function entrarNaAplicacao(usuario) {
   await carregarDados(state);
   renderNotificacoes();
   navegar('meudia');
+  document.dispatchEvent(new Event('app:pronto')); // o Calendário se monta nos bastidores (ver main.js)
   iniciarAtualizacoes();   // aviso de nova versao, sem travar a tela
 }
 

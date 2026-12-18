@@ -32,7 +32,7 @@ import {
 } from './structure.js';
 import { renderMeuDia, concluirMinhaDemanda } from './meudia.js';
 import { abrirImportarDemandas, confirmarImportacao } from './importar.js';
-import { renderCalendario } from './calendar.js';
+import { renderCalendario, aquecerCalendario } from './calendar.js';
 import { renderDashboard, mudarSetorDashboard } from './dashboard.js';
 import {
   criarSetorInline, abrirGerenciarUsuarios, selecionarEtiquetaSalva, salvarEtiquetaAtual,
@@ -439,5 +439,12 @@ async function iniciar() {
 
   setInterval(atualizarDataAtual, 60_000);
 }
+
+// Depois de entrar, com o navegador livre, o Calendário é montado escondido: abrir a aba fica instantâneo.
+document.addEventListener('app:pronto', () => {
+  const montar = () => { try { aquecerCalendario(); } catch (erro) { /* a aba monta sozinha quando for aberta */ } };
+  if ('requestIdleCallback' in window) requestIdleCallback(montar, { timeout: 4000 });
+  else setTimeout(montar, 1500);
+});
 
 iniciar();
