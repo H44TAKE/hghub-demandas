@@ -25,7 +25,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/bold/style.css">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tear-off-calendar.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -406,29 +408,8 @@
 
       <!-- ---------- CALENDÁRIO ---------- -->
       <section id="view-calendario" class="view view--full hidden">
-        <div class="cal-head">
-          <div class="cal-nav">
-            <button class="icon-btn" data-action="cal-move" data-delta="-1" aria-label="Mês anterior">
-              <i class="ph ph-caret-left"></i>
-            </button>
-            <h2 id="cal-titulo">—</h2>
-            <button class="icon-btn" data-action="cal-move" data-delta="1" aria-label="Próximo mês">
-              <i class="ph ph-caret-right"></i>
-            </button>
-            <button class="btn btn--secondary btn--sm" data-action="cal-today" style="margin-left:8px">Hoje</button>
-          </div>
-          <div class="cal-legend">
-            <span class="legend__item"><span class="dot" style="background:var(--gold)"></span> Hoje</span>
-            <span class="legend__item"><span class="dot" style="background:var(--brand)"></span> Com demandas</span>
-          </div>
-        </div>
-
-        <div class="calendar">
-          <div class="cal-weekdays">
-            <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
-          </div>
-          <div class="cal-grid" id="cal-grid"></div>
-        </div>
+        <!-- bloco de folhas destacáveis: static/js/tear-off-calendar.js -->
+        <div class="cal-folhas" id="cal-host"></div>
       </section>
 
       <!-- ---------- FROTA & MANUTENÇÃO ---------- -->
@@ -779,6 +760,12 @@
       <div class="field">
         <label class="field__label" for="tarefa-titulo">Título da demanda</label>
         <input type="text" id="tarefa-titulo" class="input" placeholder="O que precisa ser feito?">
+      </div>
+
+      <div class="field hidden" id="tarefa-projeto-grupo">
+        <label class="field__label" for="tarefa-projeto-escolha">Projeto</label>
+        <select id="tarefa-projeto-escolha" class="select"></select>
+        <p class="field__hint"><i class="ph ph-info"></i> Em qual projeto da Estrutura esta demanda vai nascer.</p>
       </div>
 
       <div class="field hidden" id="tarefa-veiculo-grupo">

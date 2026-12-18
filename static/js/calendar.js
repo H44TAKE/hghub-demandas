@@ -1,21 +1,28 @@
 /**
- * Calendário mensal: distribui as demandas pelo dia de vencimento
- * e abre o detalhamento de um dia específico.
+ * Calendário: um bloco de folhas destacáveis (tear-off-calendar.js). Os adesivos de cada dia SÃO as demandas
+ * que vencem nele (dados reais do app, nada é gravado à parte): clicar num adesivo abre a demanda, o botão
+ * do dia abre a lista completa no modal de sempre.
  */
 
 import {
   state, el, escapar, cortar, plural, avatarHTML, dataBR, paraData, venceEm,
-  todasAsTarefas, chaveDoDia, metaStatus, metaPrioridade, MESES, DIAS_SEMANA,
+  todasAsTarefas, metaStatus, metaPrioridade, MESES, DIAS_SEMANA,
 } from './state.js';
 import { abrirModal } from './ui.js';
+import { abrirEdicaoTarefa, abrirNovaTarefa, projetoPadrao, aoCriarDemandaDoCalendario } from './structure.js';
+import { createTearOffCalendar } from './tear-off-calendar.js';
 
+const pad2 = (n) => String(n).padStart(2, '0');
+const chaveISO = (data) => `${data.getFullYear()}-${pad2(data.getMonth() + 1)}-${pad2(data.getDate())}`;
+
+/** "AAAA-MM-DD" → demandas que vencem naquele dia */
 function agruparPorDia() {
   const mapa = new Map();
 
   todasAsTarefas().forEach((tarefa) => {
     const data = paraData(venceEm(tarefa));
     if (!data) return;
-    const chave = chaveDoDia(data);
+    const chave = chaveISO(data);
     if (!mapa.has(chave)) mapa.set(chave, []);
     mapa.get(chave).push(tarefa);
   });
@@ -23,65 +30,78 @@ function agruparPorDia() {
   return mapa;
 }
 
+/**
+ * Cor de destaque do bloco (painel lateral, tira, alfinete): o azul da marca. No tema escuro o --brand é um azul
+ * claro (bom sobre fundo escuro), mas o painel leva texto branco por cima; por isso lá se usa o azul de marca do
+ * tema claro, que dá contraste.
+ */
+const AZUL_DA_MARCA = '#2563eb';
+function corDeDestaque() {
+  if (document.documentElement.getAttribute('data-theme') === 'dark') return AZUL_DA_MARCA;
+  return getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || AZUL_DA_MARCA;
+}
+
+/** Cor do adesivo pelo estado da demanda: atrasada (rosa), concluída (menta), em andamento (azul), o resto amarelo. */
+function corDoAdesivo(tarefa) {
+  if (tarefa.concluida) return 'mint';
+  if (tarefa.atrasada) return 'pink';
+  if (tarefa.status?.nome === 'Em Andamento') return 'sky';
+  return 'yellow';
+}
+
+const PESO_PRIORIDADE = { Alta: 0, Média: 1, Baixa: 2 };
+
+/** Mais importante primeiro: o que ainda está aberto antes do concluído, atrasadas na frente, depois prioridade. */
+function porImportancia(a, b) {
+  const aberta = (t) => (t.concluida || t.status?.nome === 'Cancelada' ? 1 : 0);
+  return aberta(a) - aberta(b)
+    || Number(!!b.atrasada) - Number(!!a.atrasada)
+    || (PESO_PRIORIDADE[a.prioridade] ?? 1) - (PESO_PRIORIDADE[b.prioridade] ?? 1)
+    || String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
+}
+
+let calendario = null;
+let observadorDoTema = null;
+
+/** Cria o calendário na primeira vez; nas seguintes só atualiza os adesivos (não desfaz folhas já destacadas). */
 export function renderCalendario() {
-  const grade = el('cal-grid');
-  const titulo = el('cal-titulo');
-  if (!grade || !titulo) return;
+  const hospedeiro = el('cal-host');
+  if (!hospedeiro) return;
 
-  const ano = state.mesCalendario.getFullYear();
-  const mes = state.mesCalendario.getMonth();
-  titulo.textContent = `${MESES[mes]} de ${ano}`;
-
-  const primeiroDiaSemana = new Date(ano, mes, 1).getDay();
-  const diasNoMes = new Date(ano, mes + 1, 0).getDate();
-  const hoje = new Date();
   const porDia = agruparPorDia();
+  // cada dia mostra suas demandas como adesivos: até 3 empilhados na célula e o resto no "+N" e na lista do painel
+  const adesivos = (chave) => (porDia.get(chave) || [])
+    .slice()
+    .sort(porImportancia)
+    .map((tarefa) => ({ id: tarefa.id, text: tarefa.titulo, color: corDoAdesivo(tarefa) }));
 
-  const celulas = [];
-
-  for (let i = 0; i < primeiroDiaSemana; i += 1) {
-    celulas.push('<div class="cal-day cal-day--empty"></div>');
+  if (calendario) {
+    calendario.update({ stickers: adesivos });
+    return;
   }
 
-  for (let dia = 1; dia <= diasNoMes; dia += 1) {
-    const tarefas = porDia.get(`${ano}-${mes}-${dia}`) || [];
-    const ehHoje = dia === hoje.getDate() && mes === hoje.getMonth() && ano === hoje.getFullYear();
+  calendario = createTearOffCalendar(hospedeiro, {
+    accent: corDeDestaque(),
+    fit: true, // preenche a tela: o bloco cresce junto (letras e animações também)
+    maxScale: 2.2,
+    locale: 'pt-BR',
+    weekStartsOn: 0,
+    stickers: adesivos,
+    onOpenSticker: abrirEdicaoTarefa,
+    // "Nova demanda": abre o painel de criação de sempre (com o vencimento no dia); ao salvar, o post-it cai e escreve sozinho
+    onNewItem: (chave) => abrirNovaTarefa('', undefined, { escolherProjeto: true, vencimento: chave, projetoId: projetoPadrao() }),
+    onMonthChange: (mes) => { state.mesCalendario = mes; },
+    onOpenDay: abrirDia,
+  });
 
-    const classes = ['cal-day'];
-    if (ehHoje) classes.push('cal-day--today');
-    else if (tarefas.length) classes.push('cal-day--has');
+  // a demanda criada pelo painel vira post-it: cai com o alfinete e o título é escrito sozinho
+  aoCriarDemandaDoCalendario(({ titulo, vencimento }) => {
+    if (!el('view-calendario')?.classList.contains('hidden') && calendario) setTimeout(() => calendario?.showCreated(vencimento, titulo), 350);
+  });
 
-    const eventos = tarefas.slice(0, 2).map((tarefa) => {
-      const cor = tarefa.status?.cor || '#94A3B8';
-      return `<span class="cal-event"><span class="dot" style="background:${escapar(cor)}"></span><span>${escapar(cortar(tarefa.titulo, 20))}</span></span>`;
-    }).join('');
-
-    const excedente = tarefas.length > 2
-      ? `<span class="cal-more">+${tarefas.length - 2} ${plural(tarefas.length - 2, 'demanda', 'demandas')}</span>`
-      : '';
-
-    celulas.push(`
-      <button type="button" class="${classes.join(' ')}" data-action="open-day" data-dia="${dia}">
-        <span class="cal-day__num">
-          ${dia}
-          ${tarefas.length ? `<span class="cal-day__count num">${tarefas.length}</span>` : ''}
-        </span>
-        ${eventos}${excedente}
-      </button>`);
-  }
-
-  grade.innerHTML = celulas.join('');
-}
-
-export function mudarMes(delta) {
-  const data = state.mesCalendario;
-  state.mesCalendario = new Date(data.getFullYear(), data.getMonth() + delta, 1);
-  renderCalendario();
-}
-
-export function irParaHoje() {
-  state.mesCalendario = new Date();
-  renderCalendario();
+  // trocar o tema muda a cor da marca: o destaque acompanha
+  observadorDoTema = new MutationObserver(() => calendario?.update({ accent: corDeDestaque() }));
+  observadorDoTema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 
 /* ---------- Detalhe do dia ---------- */
@@ -133,9 +153,10 @@ function htmlTarefaDoDia(tarefa) {
     </article>`;
 }
 
-export function abrirDia(dia) {
-  const ano = state.mesCalendario.getFullYear();
-  const mes = state.mesCalendario.getMonth();
+/** Abre o detalhe das demandas que vencem em `chave` ("AAAA-MM-DD"). */
+export function abrirDia(chave) {
+  const [ano, mesNumero, dia] = chave.split('-').map(Number);
+  const mes = mesNumero - 1;
   const data = new Date(ano, mes, dia);
 
   const tarefas = todasAsTarefas().filter((tarefa) => {

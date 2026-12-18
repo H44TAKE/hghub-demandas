@@ -755,9 +755,20 @@ function limparEditor() {
  *   dentro do Prontuário de um veículo específico). `undefined` (omitido) =
  *   fluxo comum de Estrutura/Demandas, sem o campo.
  */
-export function abrirNovaTarefa(projetoId, veiculoPlaca) {
+export function abrirNovaTarefa(projetoId, veiculoPlaca, opcoes = {}) {
   state.tarefaEmEdicao = null;
   limparEditor();
+  // vindo do Calendário não há projeto definido: a pessoa escolhe num seletor e o vencimento já vem no dia clicado
+  const escolherProjeto = Boolean(opcoes.escolherProjeto);
+  veioDoCalendario = escolherProjeto;
+  if (escolherProjeto && !preencherProjetosParaNova()) {
+    toast('Crie um projeto primeiro', 'Uma demanda precisa de um projeto: crie uma pasta e um projeto na Estrutura.', 'warning');
+    return;
+  }
+  mostrar('tarefa-projeto-grupo', escolherProjeto);
+  if (escolherProjeto && opcoes.projetoId) el('tarefa-projeto-escolha').value = opcoes.projetoId;
+  if (opcoes.vencimento) definirValor('tarefa-vencimento', opcoes.vencimento);
+  if (opcoes.titulo) definirValor('tarefa-titulo', opcoes.titulo);
 
   const ehDemandaDeManutencao = veiculoPlaca !== undefined;
   el('titulo-tarefa').textContent = ehDemandaDeManutencao ? 'Agendar Demanda' : 'Nova demanda';
@@ -782,12 +793,51 @@ export function abrirNovaTarefa(projetoId, veiculoPlaca) {
   setTimeout(() => el(ehDemandaDeManutencao && !veiculoPlaca ? 'tarefa-veiculo-placa' : 'tarefa-titulo')?.focus(), 120);
 }
 
+const CHAVE_ULTIMO_PROJETO = 'hg_ultimo_projeto_demanda';
+
+/** Projetos para escolher (pasta › projeto), com o último usado marcado como padrão. */
+export function opcoesDeProjeto() {
+  return state.dados.pastas.flatMap((pasta) => (pasta.projetos || [])
+    .map((projeto) => ({ value: projeto.id, label: projeto.nome, group: pasta.nome })));
+}
+export function projetoPadrao() {
+  const opcoes = opcoesDeProjeto();
+  let ultimo = '';
+  try { ultimo = localStorage.getItem(CHAVE_ULTIMO_PROJETO) || ''; } catch { /* sem armazenamento local */ }
+  return opcoes.some((o) => o.value === ultimo) ? ultimo : opcoes[0]?.value || '';
+}
+export function lembrarProjeto(id) {
+  try { localStorage.setItem(CHAVE_ULTIMO_PROJETO, id); } catch { /* sem armazenamento local */ }
+}
+
+/** Quem quer saber quando uma demanda NOVA, aberta a partir do Calendário, foi salva (o Calendário escreve o post-it). */
+let aoCriarDoCalendario = null;
+let veioDoCalendario = false;
+export function aoCriarDemandaDoCalendario(callback) { aoCriarDoCalendario = callback; }
+
+/** Preenche o seletor "Projeto" (pasta › projeto). Devolve false se não existe nenhum projeto. */
+function preencherProjetosParaNova() {
+  const select = el('tarefa-projeto-escolha');
+  const grupos = state.dados.pastas
+    .filter((pasta) => (pasta.projetos || []).length)
+    .map((pasta) => `<optgroup label="${escapar(pasta.nome)}">${pasta.projetos
+      .map((projeto) => `<option value="${escapar(projeto.id)}">${escapar(projeto.nome)}</option>`).join('')}</optgroup>`);
+  if (!grupos.length) return false;
+  select.innerHTML = grupos.join('');
+  let ultimo = '';
+  try { ultimo = localStorage.getItem(CHAVE_ULTIMO_PROJETO) || ''; } catch { /* sem armazenamento local */ }
+  if (ultimo && [...select.options].some((o) => o.value === ultimo)) select.value = ultimo;
+  return true;
+}
+
 export function abrirEdicaoTarefa(id) {
   const tarefa = buscarTarefa(id);
   if (!tarefa) {
     toast('Demanda não encontrada', 'Ela pode ter sido removida por outra pessoa.', 'error');
     return;
   }
+  mostrar('tarefa-projeto-grupo', false);
+  veioDoCalendario = false;
 
   state.tarefaEmEdicao = tarefa;
   limparEditor();
@@ -856,6 +906,10 @@ export async function salvarTarefa(botao) {
 
   const vencimento = valor('tarefa-vencimento');
   const previsao = valor('tarefa-previsao');
+  const projetoEscolhido = el('tarefa-projeto-grupo')?.classList.contains('hidden') ? '' : valor('tarefa-projeto-escolha');
+  if (projetoEscolhido) {
+    try { localStorage.setItem(CHAVE_ULTIMO_PROJETO, projetoEscolhido); } catch { /* sem armazenamento local */ }
+  }
 
   if (previsao && vencimento && paraData(previsao) > paraData(vencimento)) {
     toast('Datas invertidas', 'A previsão não pode ser depois do vencimento.', 'warning');
@@ -867,7 +921,7 @@ export async function salvarTarefa(botao) {
 
   const dados = {
     id: valor('tarefa-id'),
-    id_projeto: valor('tarefa-projeto-id'),
+    id_projeto: projetoEscolhido || valor('tarefa-projeto-id'),
     titulo,
     descricao: el('tarefa-descricao').value.trim(),
     status: valor('tarefa-status'),
@@ -895,6 +949,10 @@ export async function salvarTarefa(botao) {
     await sincronizar();
     toast(dados.id ? 'Demanda atualizada' : 'Demanda criada', titulo);
     state.tarefaEmEdicao = null;
+    if (!dados.id && veioDoCalendario) {
+      veioDoCalendario = false;
+      aoCriarDoCalendario?.({ titulo, vencimento: dados.data_vencimento });
+    }
     // Tem placa vinculada (veio de "Agendar Demanda" ou de uma edição
     // que já tinha isso) - a tabela dessa aba e a seção do Prontuário usam
     // um endpoint próprio, fora do `sincronizar()` genérico acima.

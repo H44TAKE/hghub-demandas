@@ -32,7 +32,7 @@ import {
 } from './structure.js';
 import { renderMeuDia, concluirMinhaDemanda } from './meudia.js';
 import { abrirImportarDemandas, confirmarImportacao } from './importar.js';
-import { renderCalendario, mudarMes, irParaHoje, abrirDia } from './calendar.js';
+import { renderCalendario } from './calendar.js';
 import { renderDashboard, mudarSetorDashboard } from './dashboard.js';
 import {
   criarSetorInline, abrirGerenciarUsuarios, selecionarEtiquetaSalva, salvarEtiquetaAtual,
@@ -135,11 +135,6 @@ const acoes = {
   'add-comment': adicionarComentario,
   'pick-etiqueta': (alvo) => selecionarEtiquetaSalva(alvo.dataset.nome, alvo.dataset.cor),
   'save-etiqueta': salvarEtiquetaAtual,
-
-  /* Calendário */
-  'cal-move': (alvo) => mudarMes(Number(alvo.dataset.delta)),
-  'cal-today': irParaHoje,
-  'open-day': (alvo) => abrirDia(Number(alvo.dataset.dia)),
 
   /* Frota & Manutenção */
   'toggle-manut-card': (alvo) => alternarCardManutencao(alvo.dataset.cod),
