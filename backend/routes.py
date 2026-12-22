@@ -572,6 +572,36 @@ def api_setores_adicionar():
     return jsonify({"success": True, "setores": sistema.setores})
 
 
+@api.post("/setores/excluir")
+def api_setores_excluir():
+    """Só a Conta Mestre exclui setores. Setor com pasta não sai (a pasta ficaria sem dono),
+    nem o de Manutenção (libera a Frota). Quem tinha o setor deixa de tê-lo."""
+    negado = exigir_conta_mestre()
+    if negado:
+        return negado
+    nome = (corpo().get("nome") or "").strip()
+    if nome == manutencao.SETOR_MANUTENCAO:
+        return erro("O setor de Manutenção é usado pela área de Frota e não pode ser excluído.")
+
+    with sistema.transacao():
+        if nome not in sistema.setores:
+            return erro("Setor não encontrado.", 404)
+        pastas = [p.nome for p in sistema.pastas if p.setor == nome]
+        if pastas:
+            return erro("Este setor ainda tem pasta: " + ", ".join(pastas) +
+                        ". Em Estrutura, troque o setor da pasta ou exclua a pasta antes.", 409)
+
+        requisitante = usuario_da_requisicao()
+        sistema._autor_mudanca = requisitante.email if requisitante else None
+        sistema.setores = [s for s in sistema.setores if s != nome]
+        for usuario in sistema.usuarios:
+            usuario.setores = [s for s in usuario.setores if s != nome]
+            if usuario.extras.get("setor_solicitado") == nome:
+                usuario.extras.pop("setor_solicitado")
+
+    return jsonify({"success": True, "setores": sistema.setores})
+
+
 # ==============================================================
 # ETIQUETAS PRE-SALVAS
 # ==============================================================

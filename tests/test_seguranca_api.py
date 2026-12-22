@@ -222,3 +222,24 @@ def test_excluir_usuario_so_por_mestre_e_nunca_a_propria_conta(ambiente):
     assert cliente.get("/api/dados", headers=comum).status_code == 401
     assert cliente.post("/api/login", json={"email": "fulano@redehg.com", "senha": "abcd1234"}).status_code == 401
 
+
+def test_excluir_setor_so_por_mestre_e_nunca_com_pasta(ambiente):
+    app, cliente, dados, routes = ambiente
+    mestre = login(cliente)
+    comum = criar_conta(cliente, "Fulano", "fulano@redehg.com", "Temporario")
+    cliente.post("/api/setores/adicionar", json={"nome": "Vazio"}, headers=mestre)
+
+    def excluir(nome, cabecalho=mestre):
+        return cliente.post("/api/setores/excluir", json={"nome": nome}, headers=cabecalho).status_code
+
+    assert excluir("Vazio", comum) == 403
+    assert excluir("Manutenção") == 400
+    assert excluir("nao-existe") == 404
+    with routes.sistema.transacao():
+        routes.sistema.pastas.append(routes.Pasta(routes.sistema.gerar_id(), "Com pasta", "#000000", "Vazio"))
+    assert excluir("Vazio") == 409
+    with routes.sistema.transacao():
+        routes.sistema.pastas = [p for p in routes.sistema.pastas if p.setor != "Vazio"]
+    assert excluir("Vazio") == 200
+    assert "Vazio" not in cliente.get("/api/setores").get_json()["setores"]
+

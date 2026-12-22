@@ -6476,3 +6476,7 @@ th[aria-sort="descending"] .maba-th i {
 .concl__quem { flex: none; }
 .concl__data { flex: none; width: 40px; text-align: right; }
 @media (max-width: 700px) { .concl__rotulo small, .concl__quem { display: none; } }
+.admin-setores { margin-bottom: 14px; }
+.admin-setores__lista { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-setor { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 6px 2px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; font-weight: 570; }
+.admin-setor > i { padding: 0 8px; color: var(--text-3); }

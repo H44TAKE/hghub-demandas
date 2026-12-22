@@ -112,6 +112,7 @@ export const api = {
 
   /* Setores */
   setores: () => requisicao('/api/setores', { silencioso: true }),
+  excluirSetor: (nome) => requisicao('/api/setores/excluir', { metodo: 'POST', corpo: { nome } }),
   adicionarSetor: (nome) => requisicao('/api/setores/adicionar', { metodo: 'POST', corpo: { nome } }),
 
   /* Etiquetas pré-salvas */

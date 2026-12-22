@@ -167,6 +167,12 @@ export function renderGerenciarUsuarios() {
   if (!container) return;
   const usuarios = [...(state.dados.usuarios || [])]
     .sort((a, b) => nomeDoUsuario(a).localeCompare(nomeDoUsuario(b), 'pt-BR'));
+  const setores = el('admin-setores-lista');
+  if (setores) {
+    setores.innerHTML = (state.dados.setores || []).map((nome) => `
+      <span class="admin-setor">${escapar(nome)}${nome === 'Manutenção' ? '<i class="ph ph-lock-simple" title="Usado pela Frota"></i>'
+        : `<span class="gp-slot" data-gulp-excluir="setor" data-id="${escapar(nome)}"></span>`}</span>`).join('');
+  }
   const aviso = el('admin-usuarios-aviso');
   if (aviso) aviso.innerHTML = avisoDeContas(usuarios);
   const busca = el('admin-usuarios-busca');

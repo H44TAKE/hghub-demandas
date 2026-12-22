@@ -981,6 +981,31 @@ export async function salvarTarefa(botao) {
    só quando a animação termina a lista é atualizada. Se a API recusar, o botão desenrola de volta (e a API já avisa).
    ============================================================ */
 const EXCLUSOES = {
+  setor: {
+    contexto: (nome) => ({
+      nome,
+      pastas: state.dados.pastas.filter((p) => p.setor === nome),
+      pessoas: state.dados.usuarios.filter((u) => (u.setores || []).includes(nome)).length,
+    }),
+    confirmar: ({ nome, pastas, pessoas }) => {
+      if (pastas.length) {
+        toast('Setor em uso', `Troque o setor ou exclua antes: ${pastas.map((p) => p.nome).join(', ')}.`);
+        return Promise.resolve(false);
+      }
+      return confirmar({
+        titulo: 'Excluir setor',
+        texto: `O setor "${nome}" será removido permanentemente.`
+          + (pessoas ? ` ${pessoas} ${plural(pessoas, 'pessoa deixa', 'pessoas deixam')} de ter esse setor.` : ''),
+        acao: 'Excluir',
+        perigo: true,
+      });
+    },
+    apagar: (nome) => api.excluirSetor(nome),
+    depois: async ({ nome }) => {
+      await sincronizar();
+      toast('Setor excluído', nome);
+    },
+  },
   usuario: {
     contexto: (id) => state.dados.usuarios.find((u) => u.id === id),
     confirmar: (usuario) => {
