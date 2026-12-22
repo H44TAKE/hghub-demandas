@@ -4,6 +4,7 @@
 
 import { api, sessao, carregarDados } from './api.js';
 import { iniciarAtualizacoes } from './atualizacao.js';
+import { mostrarCodigo } from './codigo.js';
 import {
   state, el, valor, definirValor, mostrar, nomeDoUsuario, marcarInvalido, limparInvalido,
 } from './state.js';
@@ -168,6 +169,7 @@ const SUBTITULOS = {
 export function mostrarEtapaRecuperacao(etapa) {
   [1, 2, 3, 4].forEach((n) => mostrar(`rec-etapa-${n}`, n === etapa));
   el('subtitulo-recuperacao').textContent = SUBTITULOS[etapa] || '';
+  if (etapa === 2) mostrarCodigo('rec-codigo');
 }
 
 export function abrirRecuperacao() {

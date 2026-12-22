@@ -4,6 +4,7 @@
  */
 
 import { toast, iniciarCarregamentoGlobal, concluirCarregamentoGlobal } from './ui.js';
+import { mostrarGato, esconderGato } from './gato-carregando.js';
 
 const CHAVE_TOKEN = 'hg_session_token';
 
@@ -18,6 +19,18 @@ export const sessao = {
     try { localStorage.removeItem(CHAVE_TOKEN); } catch (e) { /* modo privado */ }
   },
 };
+
+/** O que escrever embaixo do gato enquanto esta chamada não termina. */
+function legendaDoGato(caminho, metodo) {
+  if (caminho === '/api/login') return 'Entrando';
+  if (caminho === '/api/sessao/encerrar') return 'Saindo';
+  if (caminho.startsWith('/api/sessao/')) return 'Carregando';
+  if (caminho.startsWith('/api/recuperacao/')) return 'Só um instante';
+  if (caminho.startsWith('/api/importar/') || caminho === '/api/manutencao/importar') return 'Importando';
+  if (caminho === '/api/manutencao/atualizar') return 'Atualizando';
+  if (metodo === 'DELETE') return 'Excluindo';
+  return metodo === 'GET' ? 'Carregando' : 'Salvando';
+}
 
 /**
  * @param {string} caminho  rota absoluta, ex.: '/api/dados'
@@ -35,6 +48,9 @@ async function requisicao(caminho, { metodo = 'GET', corpo = null, silencioso = 
   // some sozinha se a resposta for rápida) - a tela nunca deve parecer
   // travada, mesmo numa tela que ainda não tem seu próprio skeleton.
   iniciarCarregamentoGlobal();
+  // o gato não aparece para o que roda sozinho nos bastidores (verificação de versão, gravar o tema)
+  const comGato = !/^\/api\/(atualizacao|tema-local|preferencias\/tema)/.test(caminho);
+  if (comGato) mostrarGato(legendaDoGato(caminho, metodo));
   try {
     let resposta;
     try {
@@ -63,6 +79,7 @@ async function requisicao(caminho, { metodo = 'GET', corpo = null, silencioso = 
     return dados;
   } finally {
     concluirCarregamentoGlobal();
+    if (comGato) esconderGato();
   }
 }
 

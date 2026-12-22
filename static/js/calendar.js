@@ -1,7 +1,6 @@
 /**
- * Calendário: um bloco de folhas destacáveis (tear-off-calendar.js). Os adesivos de cada dia SÃO as demandas
- * que vencem nele (dados reais do app, nada é gravado à parte): clicar num adesivo abre a demanda, o botão
- * do dia abre a lista completa no modal de sempre.
+ * Calendário do mês (event-calendar.js). Os eventos de cada dia SÃO as demandas que vencem nele
+ * (dados reais do app, nada é gravado à parte): clicar numa demanda da lista abre a edição de sempre.
  */
 
 import {
@@ -10,7 +9,7 @@ import {
 } from './state.js';
 import { abrirModal } from './ui.js';
 import { abrirEdicaoTarefa, abrirNovaTarefa, projetoPadrao, aoCriarDemandaDoCalendario } from './structure.js';
-import { createTearOffCalendar } from './tear-off-calendar.js';
+import { createEventCalendar } from './event-calendar.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const chaveISO = (data) => `${data.getFullYear()}-${pad2(data.getMonth() + 1)}-${pad2(data.getDate())}`;
@@ -30,23 +29,14 @@ function agruparPorDia() {
   return mapa;
 }
 
-/**
- * Cor de destaque do bloco (painel lateral, tira, alfinete): o azul da marca. No tema escuro o --brand é um azul
- * claro (bom sobre fundo escuro), mas o painel leva texto branco por cima; por isso lá se usa o azul de marca do
- * tema claro, que dá contraste.
- */
-const AZUL_DA_MARCA = '#2563eb';
-function corDeDestaque() {
-  if (document.documentElement.getAttribute('data-theme') === 'dark') return AZUL_DA_MARCA;
-  return getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || AZUL_DA_MARCA;
-}
-
-/** Cor do adesivo pelo estado da demanda: atrasada (rosa), concluída (menta), em andamento (azul), o resto amarelo. */
-function corDoAdesivo(tarefa) {
-  if (tarefa.concluida) return 'mint';
-  if (tarefa.atrasada) return 'pink';
-  if (tarefa.status?.nome === 'Em Andamento') return 'sky';
-  return 'yellow';
+/** Cor da demanda: cancelada (cinza), concluída (verde), atrasada (vermelho), em andamento, alta, o resto azul. */
+function tomDaDemanda(tarefa) {
+  if (tarefa.status?.nome === 'Cancelada') return 'neutral';
+  if (tarefa.concluida) return 'success';
+  if (tarefa.atrasada) return 'danger';
+  if (tarefa.status?.nome === 'Em Andamento') return 'info';
+  if (tarefa.prioridade === 'Alta') return 'warning';
+  return 'accent';
 }
 
 const PESO_PRIORIDADE = { Alta: 0, Média: 1, Baixa: 2 };
@@ -61,54 +51,42 @@ function porImportancia(a, b) {
 }
 
 let calendario = null;
-let observadorDoTema = null;
 
-/** Monta o calendário nos bastidores (tela ainda escondida) para que a primeira visita à aba não precise construí-lo. */
+/** Monta o calendário nos bastidores (tela ainda escondida) para a primeira visita à aba ser imediata. */
 export function aquecerCalendario() {
   if (!calendario) renderCalendario();
-  // a fonte dos post-its (Caveat, declarada pelo componente) só seria baixada ao aparecer na tela: pede agora
-  ['600 24px Caveat', '400 16px "Phosphor-Bold"'].forEach((fonte) => document.fonts?.load(fonte).catch(() => {}));
 }
 
-/** Cria o calendário na primeira vez; nas seguintes só atualiza os adesivos (não desfaz folhas já destacadas). */
 export function renderCalendario() {
   const hospedeiro = el('cal-host');
   if (!hospedeiro) return;
 
   const porDia = agruparPorDia();
-  // cada dia mostra suas demandas como adesivos: até 3 empilhados na célula e o resto no "+N" e na lista do painel
-  const adesivos = (chave) => (porDia.get(chave) || [])
-    .slice()
-    .sort(porImportancia)
-    .map((tarefa) => ({ id: tarefa.id, text: tarefa.titulo, color: corDoAdesivo(tarefa) }));
+  const events = (chave) => (porDia.get(chave) || []).slice().sort(porImportancia).map((tarefa) => ({
+    id: tarefa.id,
+    title: tarefa.titulo,
+    description: [tarefa.projetoNome, tarefa.status?.nome, tarefa.responsavel_nome].filter(Boolean).join(' · '),
+    tone: tomDaDemanda(tarefa),
+  }));
 
   if (calendario) {
-    calendario.update({ stickers: adesivos });
+    calendario.update({ events });
     return;
   }
 
-  calendario = createTearOffCalendar(hospedeiro, {
-    accent: corDeDestaque(),
-    fit: true, // preenche a tela: o bloco cresce junto (letras e animações também)
-    maxScale: 2.2,
-    locale: 'pt-BR',
-    weekStartsOn: 0,
-    stickers: adesivos,
-    onOpenSticker: abrirEdicaoTarefa,
-    // "Nova demanda": abre o painel de criação de sempre (com o vencimento no dia); ao salvar, o post-it cai e escreve sozinho
-    onNewItem: (chave) => abrirNovaTarefa('', undefined, { escolherProjeto: true, vencimento: chave, projetoId: projetoPadrao() }),
-    onMonthChange: (mes) => { state.mesCalendario = mes; },
+  calendario = createEventCalendar(hospedeiro, {
+    events,
+    onOpenEvent: abrirEdicaoTarefa,
     onOpenDay: abrirDia,
+    onNewEvent: (chave, dados = {}) => abrirNovaTarefa('', undefined, { ...dados, escolherProjeto: true, vencimento: chave, projetoId: projetoPadrao() }),
+    onMonthChange: (mes) => { state.mesCalendario = mes; },
   });
 
-  // a demanda criada pelo painel vira post-it: cai com o alfinete e o título é escrito sozinho
-  aoCriarDemandaDoCalendario(({ titulo, vencimento }) => {
-    if (!el('view-calendario')?.classList.contains('hidden') && calendario) setTimeout(() => calendario?.showCreated(vencimento, titulo), 350);
+  // demanda criada pelo painel: o calendário vai para o dia dela
+  aoCriarDemandaDoCalendario(({ vencimento }) => {
+    calendario?.clearDraft();
+    if (vencimento) calendario?.select(vencimento);
   });
-
-  // trocar o tema muda a cor da marca: o destaque acompanha
-  observadorDoTema = new MutationObserver(() => calendario?.update({ accent: corDeDestaque() }));
-  observadorDoTema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 
 /* ---------- Detalhe do dia ---------- */

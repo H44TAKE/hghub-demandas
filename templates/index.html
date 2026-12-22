@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/bold/style.css">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/tear-off-calendar.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event-calendar.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -36,86 +36,42 @@
 
 <!-- ============================ LOGIN ============================ -->
 <div id="login-screen" class="login">
-  <aside class="login__brand">
-    <div class="login__mark">
-      <div class="login__mark-logo"><img src="/logo.png" alt=""></div>
-      <div>
-        <strong>REDE HG</strong>
-        <span>Transportadora</span>
-      </div>
-    </div>
-
-    <div class="login__pitch">
-      <h2>Demandas sob controle.</h2>
-      <p>Pastas, projetos e tarefas da operação em um só lugar: prazos visíveis, responsáveis definidos e histórico de tudo que foi feito.</p>
-      <div class="login__stats">
-        <div class="login__stat">
-          <strong>Pastas</strong>
-          <span>Tudo organizado</span>
-        </div>
-        <div class="login__stat">
-          <strong>Prazos</strong>
-          <span>Alerta de atraso</span>
-        </div>
-        <div class="login__stat">
-          <strong>Histórico</strong>
-          <span>Rastreabilidade</span>
-        </div>
-      </div>
-    </div>
-
-    <p class="login__legal">REDE HG Transportadora · Sistema interno de gestão de demandas</p>
-  </aside>
-
+  <!-- layout "Login 3" (hexui.sh): formulário à esquerda, foto à direita -->
   <main class="login__panel">
     <form id="form-login" class="login__form" novalidate>
-      <div class="login__logo-mobile">
-        <div class="login__mark-logo"><img src="/logo.png" alt=""></div>
-        <div>
-          <strong style="font-size:16px;font-weight:640">REDE HG</strong>
-          <span style="display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-ink);font-weight:620">Transportadora</span>
-        </div>
-      </div>
-
-      <h1>Entrar</h1>
-      <p>Acesse com sua conta corporativa.</p>
+      <img class="login__gota" src="/logo.png" alt="REDE HG">
+      <h1>Bem-vindo de volta</h1>
+      <p>Entre na sua conta para continuar</p>
 
       <div class="login__fields">
         <div class="field">
           <label class="field__label" for="login-email">E-mail</label>
-          <div class="input-icon">
-            <i class="ph ph-envelope-simple"></i>
-            <input type="email" id="login-email" class="input" placeholder="nome@redehg.com" autocomplete="username" required>
-          </div>
+          <input type="email" id="login-email" class="input" placeholder="nome@redehg.com" autocomplete="username" required>
         </div>
 
         <div class="field">
-          <label class="field__label" for="login-senha">Senha</label>
+          <div class="login__rotulo">
+            <label class="field__label" for="login-senha">Senha</label>
+            <button type="button" class="login__esqueci" data-action="open-recovery">Esqueceu sua senha?</button>
+          </div>
           <div class="input-icon">
-            <i class="ph ph-lock-key"></i>
-            <input type="password" id="login-senha" class="input" placeholder="Sua senha" autocomplete="current-password" required>
+            <input type="password" id="login-senha" class="input" placeholder="••••••••" autocomplete="current-password" required>
             <button type="button" class="input-icon__action" data-action="toggle-password" data-target="login-senha" aria-label="Mostrar senha">
               <i class="ph ph-eye"></i>
             </button>
           </div>
         </div>
 
-        <div class="login__row">
-          <button type="button" class="link-btn" data-action="open-recovery">Esqueci minha senha</button>
-        </div>
-
-        <button type="submit" class="btn btn--primary btn--block" id="btn-login">
-          <span>Entrar</span>
-          <i class="ph ph-arrow-right"></i>
-        </button>
+        <button type="submit" class="btn btn--block login__entrar" id="btn-login"><span>Entrar</span></button>
       </div>
 
       <p class="login__foot">
         Ainda não tem acesso?
-        <button type="button" class="link-btn link-btn--brand" data-action="open-signup">Criar conta</button>
+        <button type="button" class="login__criar" data-action="open-signup">Criar conta</button>
       </p>
     </form>
   </main>
+  <aside class="login__foto" aria-hidden="true"></aside>
 </div>
 
 <!-- ============================ APLICAÇÃO ============================ -->
@@ -408,8 +364,8 @@
 
       <!-- ---------- CALENDÁRIO ---------- -->
       <section id="view-calendario" class="view view--full hidden">
-        <!-- bloco de folhas destacáveis: static/js/tear-off-calendar.js -->
-        <div class="cal-folhas" id="cal-host"></div>
+        <!-- calendário do mês: static/js/event-calendar.js -->
+        <div class="cal-evc" id="cal-host"></div>
       </section>
 
       <!-- ---------- FROTA & MANUTENÇÃO ---------- -->
@@ -1284,8 +1240,9 @@
         </div>
         <div class="field">
           <label class="field__label" for="rec-codigo">Código de 6 dígitos</label>
-          <input type="text" id="rec-codigo" class="input num" inputmode="numeric" maxlength="6" placeholder="000000"
-                 style="text-align:center;font-size:22px;font-weight:600;letter-spacing:.4em;height:52px">
+          <div class="codigo">
+            <input type="text" id="rec-codigo" class="input codigo__campo" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+          </div>
         </div>
         <div style="display:flex;gap:9px">
           <button class="btn btn--secondary" style="flex:1" data-action="rec-back" data-step="1"><i class="ph ph-arrow-left"></i> Voltar</button>

@@ -317,6 +317,46 @@ canvas {
   transition: width 0.2s ease-out, opacity 0.4s ease 0.15s;
 }
 
+/* Gato do carregamento (gato-carregando.js): sempre a tela inteira branca, nos dois temas. */
+.gato-carregando {
+  position: fixed;
+  inset: 0;
+  z-index: 145; /* acima dos modais e da pesquisa; abaixo da atualização obrigatória (150) e dos avisos (200) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .28s ease, visibility 0s linear .28s;
+}
+.gato-carregando.is-visivel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .2s ease;
+}
+/* na tela branca é só o gato: a barrinha do topo some */
+body.tem-tela-gato .progresso-global { opacity: 0; }
+.gato-carregando__desenho { width: 336px; height: 240px; }
+
+/* texto em onda: as letras são animadas pelo gato-carregando.js */
+.gato-carregando__texto {
+  --cor-base: #6b7589;
+  --cor-brilho: #05070c;
+  margin: -10px 0 0;
+  min-height: 1.6em;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  color: var(--cor-base);
+  perspective: 500px;
+}
+.gato-carregando__texto span { display: inline-block; white-space: pre; transform-style: preserve-3d; }
+
 /* ---------- 3. ANIMAÇÕES ---------- */
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
@@ -2425,127 +2465,20 @@ input[type="date"] {
   background: var(--surface);
 }
 
-.login__brand {
-  position: relative;
-  background: linear-gradient(155deg, #0b2a63 0%, #08183a 55%, #050f26 100%);
-  color: #fff;
-  padding: 44px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-}
 
-.login__brand::before {
-  content: "";
-  position: absolute;
-  top: -18%;
-  right: -14%;
-  width: 520px;
-  height: 520px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.5), transparent 66%);
-  filter: blur(24px);
-}
 
-.login__brand::after {
-  content: "";
-  position: absolute;
-  bottom: -22%;
-  left: -16%;
-  width: 460px;
-  height: 460px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(245, 184, 0, 0.22), transparent 66%);
-  filter: blur(28px);
-}
 
-.login__brand > * {
-  position: relative;
-  z-index: 1;
-}
 
-.login__mark {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 
-.login__mark-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-md);
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
-}
 
-.login__mark-logo img {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-}
 
-.login__mark strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 660;
-  letter-spacing: -0.018em;
-}
 
-.login__mark span {
-  display: block;
-  font-size: 10px;
-  font-weight: 620;
-  color: var(--gold);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
 
-.login__pitch h2 {
-  font-size: 34px;
-  font-weight: 640;
-  letter-spacing: -0.028em;
-  line-height: 1.15;
-  color: #fff;
-  max-width: 12ch;
-}
 
-.login__pitch p {
-  margin-top: 14px;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.62);
-  max-width: 42ch;
-}
 
-.login__stats {
-  display: flex;
-  gap: 30px;
-  margin-top: 30px;
-}
 
-.login__stat strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 640;
-  color: var(--gold);
-  letter-spacing: -0.02em;
-}
 
-.login__stat span {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
-}
 
-.login__legal {
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.34);
-}
 
 .login__panel {
   display: flex;
@@ -2581,11 +2514,6 @@ input[type="date"] {
   gap: 15px;
 }
 
-.login__row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: -4px;
-}
 
 .link-btn {
   font-size: 12.5px;
@@ -2612,9 +2540,6 @@ input[type="date"] {
   color: var(--text-3);
 }
 
-.login__logo-mobile {
-  display: none;
-}
 
 /* ---------- 12. DASHBOARD ---------- */
 .kpis {
@@ -3262,7 +3187,7 @@ input[type="date"] {
 }
 
 /* ---------- 15. CALENDÁRIO ---------- */
-/* A grade do calendário (bloco de folhas) vive em tear-off-calendar.css; aqui fica só o detalhe do dia. */
+/* A grade do calendário vive em event-calendar.css; aqui fica só o detalhe do dia. */
 .day-task {
   border: 1px solid var(--border);
   border-left: 3px solid var(--border-strong);
@@ -5266,16 +5191,7 @@ button.mdet-linha:hover {
     grid-template-columns: 1fr;
   }
 
-  .login__brand {
-    display: none;
-  }
 
-  .login__logo-mobile {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    margin-bottom: 26px;
-  }
 
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6360,9 +6276,6 @@ input, textarea, select { caret-color: var(--brand); accent-color: var(--brand);
 .panel, .card { box-shadow: none; border-color: var(--border); }
 
 /* login: painel institucional liso (sem brilhos desfocados) */
-.login__brand { background: var(--nav-bg); }
-.login__brand::before, .login__brand::after { display: none; }
-.login__brand { border-right: 3px solid var(--gold); }
 
 /* ---------- dashboard: o que exige acao primeiro ---------- */
 .kpis--v2 { display: block; padding: 0; background: transparent; border: 0; box-shadow: none; overflow: visible; }
@@ -6657,3 +6570,42 @@ th[aria-sort="descending"] .maba-th i {
    de qualquer tela. Fica por ULTIMO no arquivo para vencer o `padding` do @media (max-width: 860px). */
 .content { padding-bottom: var(--dock-clear); }
 .toasts { bottom: var(--dock-clear); }
+
+/* ============ Login (layout "Login 3" do hexui.sh): sempre claro ============ */
+.login {
+  --surface: #ffffff; --text: #0a0a0a; --text-2: #404040; --text-3: #737373; --border: #e5e5e5; --border-strong: #d4d4d4;
+  display: grid; grid-template-columns: minmax(360px, 2fr) 3fr; color: var(--text); background: #fafafa; color-scheme: light;
+}
+.login__panel { display: flex; align-items: center; justify-content: center; padding: 32px 46px; overflow-y: auto; background: #fafafa; }
+.login__form { width: 100%; max-width: 320px; margin: auto; text-align: center; }
+.login__gota { display: block; width: 52px; height: 52px; margin: 0 auto 16px; object-fit: contain; }
+.login__form h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.025em; color: var(--text); }
+.login__form > p:not(.login__foot) { margin: 4px 0 24px; font-size: 15px; color: var(--text-3); }
+.login__fields { display: flex; flex-direction: column; gap: 20px; text-align: left; }
+.login .input { width: 100%; height: 32px; padding-left: 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.login__rotulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.login__esqueci, .login__criar { padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 14px; cursor: pointer; }
+.login__esqueci:hover { color: var(--text); text-decoration: underline; }
+.login__criar { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.login__entrar { height: 34px; margin-top: 4px; border: 0; border-radius: 8px; background: #171717; color: #fff; justify-content: center; }
+.login__entrar:hover { background: #2b2b2b; color: #fff; }
+.login .login__foot { margin: 24px 0 0; padding-top: 0; border: 0; font-size: 14px; color: var(--text-3); }
+.login__foto { background: #0b3c5d url("../img/login-ceu.jpg") center / cover no-repeat; }
+@media (max-width: 900px) { .login { grid-template-columns: minmax(0, 1fr); } .login__foto { display: none; } }
+
+/* ============ Código em 6 casas (recuperação de senha) ============ */
+.codigo { position: relative; height: 52px; }
+.codigo .codigo__campo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; cursor: text; }
+.codigo__casas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; height: 100%; }
+.codigo__casas span { display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s; }
+.codigo__casas span.is-cheia { border-color: var(--text-3); animation: codigo-digito .18s ease-out; }
+.codigo__casas span.is-ativa { border-color: var(--brand); box-shadow: var(--ring); }
+.codigo__campo.is-invalid ~ .codigo__casas span { border-color: #d92b2b; }
+.codigo__campo.is-invalid ~ .codigo__casas { animation: codigo-erro .35s ease; }
+.codigo.is-dividindo .codigo__casas { animation: codigo-dividir .55s cubic-bezier(.22,1,.36,1) both; }
+.codigo.is-dividindo .codigo__casas span { animation: codigo-cantos .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes codigo-dividir { 0%, 25% { gap: 0; } 100% { gap: 8px; } }
+@keyframes codigo-cantos { 0%, 25% { border-radius: 0; } 100% { border-radius: 10px; } }
+@keyframes codigo-digito { from { transform: scale(.92); } }
+@keyframes codigo-erro { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .codigo__casas, .codigo__casas span { animation: none !important; } }

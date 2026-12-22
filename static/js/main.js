@@ -33,6 +33,7 @@ import {
 import { renderMeuDia, concluirMinhaDemanda } from './meudia.js';
 import { abrirImportarDemandas, confirmarImportacao } from './importar.js';
 import { renderCalendario, aquecerCalendario } from './calendar.js';
+import { prepararGato } from './gato-carregando.js';
 import { renderDashboard, mudarSetorDashboard } from './dashboard.js';
 import {
   criarSetorInline, abrirGerenciarUsuarios, selecionarEtiquetaSalva, salvarEtiquetaAtual,
@@ -447,4 +448,5 @@ document.addEventListener('app:pronto', () => {
   else setTimeout(montar, 1500);
 });
 
+prepararGato(); // o gato do carregamento já fica pronto
 iniciar();

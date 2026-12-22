@@ -769,6 +769,7 @@ export function abrirNovaTarefa(projetoId, veiculoPlaca, opcoes = {}) {
   if (escolherProjeto && opcoes.projetoId) el('tarefa-projeto-escolha').value = opcoes.projetoId;
   if (opcoes.vencimento) definirValor('tarefa-vencimento', opcoes.vencimento);
   if (opcoes.titulo) definirValor('tarefa-titulo', opcoes.titulo);
+  if (opcoes.descricao) definirValor('tarefa-descricao', opcoes.descricao);
 
   const ehDemandaDeManutencao = veiculoPlaca !== undefined;
   el('titulo-tarefa').textContent = ehDemandaDeManutencao ? 'Agendar Demanda' : 'Nova demanda';
