@@ -1617,13 +1617,16 @@ def _ler_alinhamento(xls):
             "chamado": _texto(_valor_celula_pandas(chamado_serie.iloc[posicao])),
             "observacoes": _texto(_valor_celula_pandas(obs_serie.iloc[posicao])),
         }
-        if ultima_txt:
-            ultima = datetime.strptime(ultima_txt, "%Y-%m-%d").date()
-            # A data que a equipe deixou na planilha manda (pode ser antecipada à mão);
-            # sem ela, ou se for anterior à última, vale a regra dos 180 dias.
-            informada = _data_valida(_data(_valor_celula_pandas(proxima_serie.iloc[posicao])))
-            proxima = (datetime.strptime(informada, "%Y-%m-%d").date() if informada and informada >= ultima_txt
-                       else ultima + timedelta(days=ALINHAMENTO_DIAS_VALIDADE))
+        # A data que a equipe deixou na planilha manda (pode ser antecipada à mão, ou ser a única
+        # informação quando o último alinhamento está em branco). Sem ela, ou se for anterior à
+        # última, vale a regra dos 180 dias.
+        informada = _data_valida(_data(_valor_celula_pandas(proxima_serie.iloc[posicao])))
+        proxima = None
+        if informada and (not ultima_txt or informada >= ultima_txt):
+            proxima = datetime.strptime(informada, "%Y-%m-%d").date()
+        elif ultima_txt:
+            proxima = datetime.strptime(ultima_txt, "%Y-%m-%d").date() + timedelta(days=ALINHAMENTO_DIAS_VALIDADE)
+        if proxima:
             falta = (proxima - date.today()).days
             item["proxima"] = proxima.strftime("%Y-%m-%d")
             item["falta"] = falta
