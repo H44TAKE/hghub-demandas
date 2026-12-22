@@ -6,9 +6,9 @@
 
 import { api } from './api.js';
 import {
-  state, el, escapar, valor, definirValor, nomeDoUsuario, avatarHTML,
+  state, el, escapar, valor, definirValor, nomeDoUsuario, avatarHTML, normalizar,
 } from './state.js';
-import { toast, abrirModal, confirmar, aplicarPerfil } from './ui.js';
+import { toast, confirmar, aplicarPerfil, navegar } from './ui.js';
 
 /* ---------- Setores ---------- */
 
@@ -128,6 +128,9 @@ function linhaUsuario(usuario) {
           <span class="switch__track"><span class="switch__thumb"></span></span>
           <span class="switch__label">Mestre</span>
         </label>
+        ${usuario.id === state.usuario?.id
+          ? '<span class="admin-user__voce">Você</span>'
+          : `<span class="gp-slot" data-gulp-excluir="usuario" data-id="${escapar(usuario.id)}"></span>`}
       </div>
       <div class="admin-user__setores">${chipsDeSetores(usuario)}</div>
     </div>`;
@@ -166,13 +169,20 @@ export function renderGerenciarUsuarios() {
     .sort((a, b) => nomeDoUsuario(a).localeCompare(nomeDoUsuario(b), 'pt-BR'));
   const aviso = el('admin-usuarios-aviso');
   if (aviso) aviso.innerHTML = avisoDeContas(usuarios);
-  container.innerHTML = usuarios.map(linhaUsuario).join('');
+  const busca = el('admin-usuarios-busca');
+  if (busca && !busca.dataset.ligada) {
+    busca.dataset.ligada = '1';
+    busca.addEventListener('input', renderGerenciarUsuarios);
+  }
+  const termo = normalizar(busca?.value || '');
+  const visiveis = usuarios.filter((u) => normalizar(`${nomeDoUsuario(u)} ${u.email} ${(u.setores || []).join(' ')}`).includes(termo));
+  container.innerHTML = visiveis.length ? visiveis.map(linhaUsuario).join('')
+    : '<div class="empty empty--sm"><p class="empty__text">Ninguém encontrado.</p></div>';
 }
 
 export function abrirGerenciarUsuarios() {
   if (!state.usuario?.conta_mestre) return;
-  renderGerenciarUsuarios();
-  abrirModal('modal-usuarios');
+  navegar('usuarios');
 }
 
 /** Concede ou revoga o acesso de um usuário a UM setor (checkbox/chip), preservando os demais. */

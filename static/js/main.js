@@ -34,9 +34,9 @@ import { renderMeuDia, concluirMinhaDemanda } from './meudia.js';
 import { abrirImportarDemandas, confirmarImportacao } from './importar.js';
 import { renderCalendario, aquecerCalendario } from './calendar.js';
 import { prepararGato } from './gato-carregando.js';
-import { renderDashboard, mudarSetorDashboard } from './dashboard.js';
+import { renderDashboard, mudarSetorDashboard, escolherMesConcluidas, renderTelaConcluidas, abrirTodasConcluidas } from './dashboard.js';
 import {
-  criarSetorInline, abrirGerenciarUsuarios, selecionarEtiquetaSalva, salvarEtiquetaAtual,
+  criarSetorInline, abrirGerenciarUsuarios, renderGerenciarUsuarios, selecionarEtiquetaSalva, salvarEtiquetaAtual,
   carregarSetoresParaCadastro, alternarSetorUsuario,
 } from './admin.js';
 import {
@@ -63,6 +63,8 @@ registrarView('pastas', renderEstrutura);
 registrarView('meudia', renderMeuDia);
 registrarView('calendario', renderCalendario);
 registrarView('manutencao', renderManutencao);
+registrarView('usuarios', renderGerenciarUsuarios);
+registrarView('concluidas', renderTelaConcluidas);
 
 /* ============================================================
    AÇÕES (data-action)
@@ -105,6 +107,9 @@ const acoes = {
   'close-modal': (alvo) => fecharModal(alvo.dataset.modal),
   'close-topmost': fecharTopo,
   'open-admin-usuarios': abrirGerenciarUsuarios,
+  'concluidas-todas': abrirTodasConcluidas,
+  'concluidas-voltar': () => navegar('dashboard'),
+  'concluidas-mes': (alvo) => escolherMesConcluidas(alvo.dataset.mes),
   'admin-toggle-setor': (alvo) => alternarSetorUsuario(alvo.dataset.id, alvo.dataset.setor),
 
   /* Estrutura */

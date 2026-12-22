@@ -1,5 +1,5 @@
 ; ============================================================================
-; Instalador do HGhub (REDE HG - Sistema de Demandas) - Inno Setup 6
+; Instalador do HGhub (HG Hub) - Inno Setup 6
 ;
 ; Compilar (feito por tools/build.py e pelo GitHub Actions):
 ;   ISCC.exe /DMyAppVersion=1.0.0 /DSourceDir=..\dist\HGhub installer\hghub.iss
@@ -16,7 +16,7 @@
 ;    (atual -> anterior) na proxima abertura, o que permite "Voltar a versao anterior".
 ; ============================================================================
 
-#define MyAppName "REDE HG - Sistema de Demandas"
+#define MyAppName "HG Hub"
 #define MyAppShort "HGhub"
 #define MyAppExe "HGhub.exe"
 #define MyAppPublisher "REDE HG Transportadora"
@@ -38,7 +38,8 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={localappdata}\Programs\{#MyAppShort}
-DefaultGroupName=REDE HG
+DefaultGroupName=HG Hub
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 UsePreviousAppDir=yes
@@ -70,8 +71,14 @@ Name: "desktopicon"; Description: "Criar um atalho na Área de Trabalho"; GroupD
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "credenciais.json,config.json,*.log,dados_sistema_hg.json,usuarios.json"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{srcexe}"; DestDir: "{localappdata}\{#MyAppShort}\installers"; DestName: "HGhub-Setup-novo.exe"; Flags: external ignoreversion
 
+[InstallDelete]
+; O app mudou de nome: remove os atalhos antigos para não ficarem dois.
+Type: files; Name: "{autodesktop}\REDE HG - Sistema de Demandas.lnk"
+Type: files; Name: "{autoprograms}\REDE HG\REDE HG - Sistema de Demandas.lnk"
+Type: dirifempty; Name: "{autoprograms}\REDE HG"
+
 [Icons]
-Name: "{autoprograms}\REDE HG\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 
 [Run]

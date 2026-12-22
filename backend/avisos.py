@@ -63,7 +63,7 @@ def _corpo_html(usuario, itens):
         "<p>Resumo da semana: suas demandas que precisam de atenção.</p>"
         + bloco("Atrasadas", itens["atrasadas"], "#a91b1b")
         + bloco("Vencem nos próximos 7 dias", itens["semana"], "#0D3B8C")
-        + "<p style='color:#5b667b;margin-top:20px'>REDE HG · Sistema de Demandas. Abra o aplicativo para ver tudo na tela "
+        + "<p style='color:#5b667b;margin-top:20px'>HG Hub. Abra o aplicativo para ver tudo na tela "
           "<i>Meu dia</i>.</p></div>")
 
 
@@ -99,7 +99,7 @@ def enviar_avisos_da_semana(sistema, agora=None, enviar=enviar_email):
                 usuario = sistema.buscar_usuario(usuario_id)
                 if not usuario or not usuario.email:
                     continue
-                ok, mensagem = enviar(usuario.email, "Suas demandas da semana - REDE HG", _corpo_html(usuario, itens))
+                ok, mensagem = enviar(usuario.email, "Suas demandas da semana - HG Hub", _corpo_html(usuario, itens))
                 if ok:
                     enviados += 1
                 else:

@@ -4,9 +4,9 @@
 
 import { api } from './api.js';
 import {
-  state, el, escapar, cortar, plural, dataBR, venceEm, diasAte, todasAsTarefas,
+  state, el, escapar, cortar, plural, dataBR, paraData, venceEm, diasAte, todasAsTarefas, normalizar,
 } from './state.js';
-import { esqueleto, toast } from './ui.js';
+import { esqueleto, toast, navegar } from './ui.js';
 import { criarRosca } from './grafico-rosca.js';
 
 let graficoPastas = null;
@@ -259,9 +259,100 @@ export function mudarSetorDashboard() {
   renderDashboard();
 }
 
+/* ---------- Concluídas por mês ---------- */
+const chaveDoMes = (data) => `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
+let mesEscolhido = '';
+
+const PREVIA_CONCLUIDAS = 6;
+
+const nomeDoMes = (chave, opcoes) => new Date(`${chave}-01T12:00:00`).toLocaleDateString('pt-BR', opcoes).replace('.', '');
+const tituloDoMes = (chave, total) => `${total} ${plural(total, 'concluída', 'concluídas')} em ${nomeDoMes(chave, { month: 'long', year: 'numeric' })}`;
+
+/** Demandas concluídas nos últimos 12 meses, por mês, respeitando o seletor de setor. */
+function concluidasPorMes() {
+  const setor = state.usuario?.conta_mestre ? (el('dash-setor')?.value || '') : '';
+  const porMes = new Map();
+  const hoje = new Date();
+  for (let i = 11; i >= 0; i -= 1) porMes.set(chaveDoMes(new Date(hoje.getFullYear(), hoje.getMonth() - i, 1)), []);
+
+  state.dados.pastas.filter((pasta) => !setor || pasta.setor === setor).forEach((pasta) => {
+    (pasta.projetos || []).forEach((projeto) => (projeto.tarefas || []).forEach((tarefa) => {
+      const data = tarefa.concluida && paraData(tarefa.data_conclusao);
+      if (data) porMes.get(chaveDoMes(data))?.push({ tarefa, data, onde: `${pasta.nome} › ${projeto.nome}` });
+    }));
+  });
+
+  porMes.forEach((itens) => itens.sort((a, b) => b.data - a.data));
+  if (!porMes.has(mesEscolhido)) mesEscolhido = chaveDoMes(hoje);
+  return porMes;
+}
+
+const itemConcluido = ({ tarefa, data, onde }) => `
+    <button type="button" class="concl__item" data-action="edit-task" data-id="${escapar(tarefa.id)}">
+      <i class="ph-fill ph-check-circle"></i>
+      <span class="concl__texto"><strong>${escapar(tarefa.titulo)}</strong><span>${escapar(onde)}</span></span>
+      <span class="concl__quem">${escapar(tarefa.responsavel_id ? tarefa.responsavel_nome : 'Sem responsável')}</span>
+      <span class="concl__data num">${dataBR(data).slice(0, 5)}</span>
+    </button>`;
+
+const semConcluidas = (texto) => `<div class="empty empty--sm"><p class="empty__text">${texto}</p></div>`;
+
+/** Barras dos 12 meses; a escolhida mostra uma prévia e o botão para ver todas. */
+function renderConcluidasPorMes() {
+  const barras = el('concl-barras');
+  const lista = el('concl-lista');
+  if (!barras || !lista) return;
+
+  const porMes = concluidasPorMes();
+  const maximo = Math.max(1, ...[...porMes.values()].map((itens) => itens.length));
+
+  barras.innerHTML = [...porMes].map(([chave, itens]) => `
+    <button type="button" class="concl__mes ${chave === mesEscolhido ? 'is-on' : ''}" data-action="concluidas-mes" data-mes="${chave}"
+            aria-pressed="${chave === mesEscolhido}" title="${tituloDoMes(chave, itens.length)}">
+      <span class="concl__total num">${itens.length}</span>
+      <span class="concl__trilho"><span class="concl__barra" style="height:${(itens.length / maximo) * 100}%"></span></span>
+      <span class="concl__rotulo">${nomeDoMes(chave, { month: 'short' })}<small>${chave.slice(2, 4)}</small></span>
+    </button>`).join('');
+
+  const itens = porMes.get(mesEscolhido);
+  el('concl-titulo').textContent = tituloDoMes(mesEscolhido, itens.length);
+  lista.innerHTML = itens.length ? itens.slice(0, PREVIA_CONCLUIDAS).map(itemConcluido).join('')
+    : semConcluidas('Nenhuma demanda concluída neste mês.');
+  const botao = el('concl-todas');
+  botao.classList.toggle('hidden', itens.length <= PREVIA_CONCLUIDAS);
+  botao.textContent = `Mostrar todas (${itens.length})`;
+}
+
+/** Tela com todas as concluídas do mês escolhido, com busca. */
+export function renderTelaConcluidas() {
+  const lista = el('concl-tela-lista');
+  if (!lista) return;
+  const busca = el('concl-busca');
+  if (!busca.dataset.ligada) {
+    busca.dataset.ligada = '1';
+    busca.addEventListener('input', renderTelaConcluidas);
+  }
+  const itens = concluidasPorMes().get(mesEscolhido);
+  const termo = normalizar(busca.value);
+  const visiveis = itens.filter(({ tarefa, onde }) => normalizar(`${tarefa.titulo} ${onde} ${tarefa.responsavel_nome || ''}`).includes(termo));
+  el('concl-tela-titulo').textContent = tituloDoMes(mesEscolhido, itens.length);
+  lista.innerHTML = visiveis.length ? visiveis.map(itemConcluido).join('') : semConcluidas('Nada encontrado.');
+}
+
+export function abrirTodasConcluidas() {
+  el('concl-busca').value = '';
+  navegar('concluidas');
+}
+
+export function escolherMesConcluidas(chave) {
+  mesEscolhido = chave;
+  renderConcluidasPorMes();
+}
+
 /* ---------- Orquestração ---------- */
 export async function renderDashboard() {
   prepararFiltroSetor();
+  renderConcluidasPorMes();
 
   const kpis = el('kpis');
   if (kpis && !kpis.children.length) {

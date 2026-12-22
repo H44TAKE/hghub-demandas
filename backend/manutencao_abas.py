@@ -40,7 +40,7 @@ COLUNAS_VISIVEIS = {
     "sr-tanques": ("placa", "proxima", "status"),
     "alinhamento": ("placa", "proxima", "status"),
     "ultimo-km": ("placa", "km_final"),
-    "revisoes": ("placa", "revisao_ultima_km", "status", "oleo_motor", "oleo_cambio", "oleo_diferencial"),
+    "revisoes": ("placa", "revisao_ultima_km", "status", "oleo_motor", "aditivo", "oleo_cambio", "oleo_diferencial"),
     "resumo-analitico": ("placa", "revisao", "quinta_roda", "integridade", "sr_tanques"),
 }
 
@@ -320,8 +320,9 @@ _COLUNAS_REVISOES = [
     _col("revisao_ultima_km", "KM da última revisão", "km", None),
     _col("revisao_proxima_km", "Próxima revisão (km)", "km", None),
     _col("revisao_km_falta", "Situação", "km_falta", None),
-    _col("status", "Status da revisão", "status", None),
+    _col("status", "Status geral", "status", None),
     _col("oleo_motor", "Óleo do motor", "status", None),
+    _col("aditivo", "Aditivo", "status", None),
     _col("oleo_cambio", "Óleo do câmbio", "status", None),
     _col("oleo_diferencial", "Óleo do diferencial", "status", None),
     _col("media_km_mes", "Média km/mês", "km", None),
@@ -333,8 +334,8 @@ _COLUNAS_REVISOES = [
 def linha_revisao(v):
     """Uma linha da aba "Revisões e óleo" a partir do veículo já interpretado por `_parse_linha_veiculo`.
 
-    O status da linha é o da PRÓXIMA REVISÃO (pedido do setor: óleo vencido não acende a linha);
-    os três óleos aparecem em colunas próprias. O frontend tem o espelho desta função
+    O status da linha é o PIOR entre revisão, aditivo e óleos (pedido de 22/12/2026); cada um
+    também aparece na própria coluna. O frontend tem o espelho desta função
     (`linhaRevisaoLocal` em manutencao_abas.js) para refletir na hora uma edição feita no app."""
     revisao = v.get("revisao") or {}
     valores = {
@@ -348,8 +349,9 @@ def linha_revisao(v):
         "revisao_ultima_km": revisao.get("ultima_km"),
         "revisao_proxima_km": revisao.get("proxima_km"),
         "revisao_km_falta": revisao.get("km_falta"),
-        "status": revisao.get("status") if revisao.get("status") in m.ORDEM_STATUS else None,
+        "status": v.get("status_geral"),
         "oleo_motor": (v.get("oleo_motor") or {}).get("status"),
+        "aditivo": (v.get("aditivo") or {}).get("status"),
         "oleo_cambio": (v.get("oleo_cambio") or {}).get("status"),
         "oleo_diferencial": (v.get("oleo_diferencial") or {}).get("status"),
         "media_km_mes": v.get("media_km_mes"),

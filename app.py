@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""REDE HG - Sistema de Demandas.
+"""HG Hub.
 
 Ponto de entrada: sobe o Flask em uma thread e abre a janela nativa do pywebview.
 Toda a logica vive em `backend/`; a interface, em `templates/` e `static/`.
@@ -136,7 +136,7 @@ def abrir_janela():
     time.sleep(1)
 
     webview.create_window(
-        title="REDE HG - Sistema de Demandas",
+        title=versao.NOME_APP,
         url=URL,
         width=1360,
         height=860,
@@ -156,7 +156,7 @@ def abrir_janela():
 if __name__ == "__main__":
     if not instancia_unica():
         sys.exit(0)
-    log.info("Iniciando Sistema de Demandas %s. Dados em: %s", versao.__version__, ARQUIVO_DADOS)
+    log.info("Iniciando HG Hub %s. Dados em: %s", versao.__version__, ARQUIVO_DADOS)
     iniciar_atualizador()
     iniciar_planilha_manutencao()
     try:
@@ -166,7 +166,7 @@ if __name__ == "__main__":
     except Exception:
         log.exception("Nao foi possivel iniciar os avisos diarios")
     print("=" * 60)
-    print("  REDE HG - SISTEMA DE DEMANDAS")
+    print("  HG HUB")
     print(f"  Dados: {ARQUIVO_DADOS}")
     print(f"  Servidor: {URL}")
     print("=" * 60)

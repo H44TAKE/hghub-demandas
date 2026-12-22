@@ -204,3 +204,21 @@ def test_smtp_valida_certificado():
     import inspect
     from backend import utils
     assert "create_default_context" in inspect.getsource(utils.enviar_email)
+
+
+def test_excluir_usuario_so_por_mestre_e_nunca_a_propria_conta(ambiente):
+    app, cliente, dados, routes = ambiente
+    mestre = login(cliente)
+    comum = criar_conta(cliente, "Fulano", "fulano@redehg.com", "Setor Novo")
+    ids = {u["email"]: u["id"] for u in cliente.get("/api/dados", headers=mestre).get_json()["usuarios"]}
+
+    assert cliente.post(f"/api/usuario/{ids['admin@redehg.com']}/excluir", headers=comum).status_code == 403
+    assert cliente.post(f"/api/usuario/{ids['admin@redehg.com']}/excluir", headers=mestre).status_code == 400
+    assert cliente.post("/api/usuario/nao-existe/excluir", headers=mestre).status_code == 404
+
+    assert cliente.post(f"/api/usuario/{ids['fulano@redehg.com']}/excluir", headers=mestre).status_code == 200
+    restantes = [u["email"] for u in cliente.get("/api/dados", headers=mestre).get_json()["usuarios"]]
+    assert restantes == ["admin@redehg.com"]
+    assert cliente.get("/api/dados", headers=comum).status_code == 401
+    assert cliente.post("/api/login", json={"email": "fulano@redehg.com", "senha": "abcd1234"}).status_code == 401
+

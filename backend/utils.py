@@ -460,7 +460,7 @@ def _template_email_recuperacao(codigo):
     <body style="margin:0;padding:32px 16px;background:#F1F4F9;font-family:Segoe UI,Arial,sans-serif;">
       <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E4E8F0;">
         <div style="background:linear-gradient(135deg,#0D3B8C,#2563EB);padding:28px 24px;text-align:center;">
-          <h1 style="color:#F5B800;margin:0;font-size:22px;letter-spacing:3px;">REDE HG</h1>
+          <h1 style="color:#F5B800;margin:0;font-size:22px;letter-spacing:3px;">HG HUB</h1>
           <p style="color:rgba(255,255,255,0.75);margin:6px 0 0;font-size:11px;letter-spacing:2px;">TRANSPORTADORA</p>
         </div>
         <div style="padding:32px 28px;">
@@ -472,7 +472,7 @@ def _template_email_recuperacao(codigo):
           <p style="color:#64748B;font-size:13px;margin:0 0 8px;">O codigo e valido por <strong>10 minutos</strong>.</p>
           <p style="color:#64748B;font-size:13px;margin:0;">Se voce nao fez essa solicitacao, ignore este e-mail.</p>
           <hr style="border:none;border-top:1px solid #E4E8F0;margin:24px 0;">
-          <p style="color:#94A3B8;font-size:12px;margin:0;">Equipe REDE HG</p>
+          <p style="color:#94A3B8;font-size:12px;margin:0;">Equipe HG Hub</p>
         </div>
       </div>
     </body>
@@ -514,7 +514,7 @@ def enviar_email(destinatario, assunto, corpo_html):
 
 def enviar_email_recuperacao(destinatario, codigo):
     """Envia o codigo de recuperacao por SMTP. Retorna (sucesso, mensagem)."""
-    return enviar_email(destinatario, "Recuperacao de Senha - REDE HG", _template_email_recuperacao(codigo))
+    return enviar_email(destinatario, "Recuperacao de Senha - HG Hub", _template_email_recuperacao(codigo))
 
 
 def _autenticar_smtp(server, remetente, senha_app):

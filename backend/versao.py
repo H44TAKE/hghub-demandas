@@ -10,9 +10,9 @@ Versionamento semantico (MAJOR.MINOR.PATCH):
     MAJOR - mudancas incompativeis ou de grande impacto  (1.1.0 -> 2.0.0)
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
-NOME_APP = "REDE HG - Sistema de Demandas"
+NOME_APP = "HG Hub"
 NOME_CURTO = "HGhub"
 EXECUTAVEL = "HGhub.exe"
 

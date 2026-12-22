@@ -1,5 +1,5 @@
 /* ============================================================
-   REDE HG · Sistema de Demandas
+   HG Hub
    Design system: tokens, componentes e telas.
    Escrito à mão — sem Tailwind CDN, sem flash de conteúdo sem estilo.
    ============================================================ */
@@ -6441,3 +6441,38 @@ th[aria-sort="descending"] .maba-th i {
 #view-pastas .grupo__lista .task { padding-left: 14px; border-bottom: 0; border-top: 1px solid var(--border-soft); }
 .painel__ocultas { margin: 10px 14px 4px; }
 @media (max-width: 800px) { .estrutura { grid-template-columns: minmax(0, 1fr); } .estrutura__menu { position: static; max-height: 240px; } }
+
+/* ============ Tela de usuários ============ */
+.admin-busca { max-width: 420px; margin-bottom: 14px; }
+#view-usuarios .admin-users-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; max-height: none; overflow: visible; padding-bottom: 100px; }
+#view-usuarios .admin-user { padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.admin-user__voce { min-width: 32px; font-size: 11.5px; color: var(--text-3); text-align: center; }
+
+/* ============ Concluídas por mês (Visão geral) ============ */
+.concl { margin-bottom: 14px; }
+.concl__barras { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; height: 190px; }
+.concl__mes { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 6px 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font: inherit; cursor: pointer; }
+.concl__mes:hover { background: var(--surface-hover); }
+.concl__mes.is-on { background: var(--brand-soft); color: var(--text); }
+.concl__total { font-size: 12px; font-weight: 640; }
+.concl__trilho { display: flex; flex: 1; align-items: flex-end; justify-content: center; width: 100%; min-height: 0; }
+.concl__barra { width: min(34px, 70%); min-height: 2px; border-radius: 6px 6px 2px 2px; background: var(--green); opacity: .55; transition: opacity .15s; }
+.concl__mes:hover .concl__barra, .concl__mes.is-on .concl__barra { opacity: 1; }
+.concl__rotulo { font-size: 11px; text-transform: capitalize; white-space: nowrap; }
+.concl__rotulo small { margin-left: 2px; opacity: .7; }
+.concl__titulo { padding: 10px 16px; border-top: 1px solid var(--border-soft); font-size: 13px; font-weight: 640; }
+.concl__lista--cheia { padding-bottom: 4px; }
+#view-concluidas { padding-bottom: 100px; }
+.concl__todas { display: block; width: 100%; padding: 11px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 640; cursor: pointer; }
+.concl__todas:hover { background: var(--surface-hover); }
+.concl-tela__topo { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.concl-tela__busca { flex: 1; max-width: 420px; }
+.concl__item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 16px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.concl__item:hover { background: var(--surface-hover); }
+.concl__item > i { flex: none; font-size: 17px; color: var(--green); }
+.concl__texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.concl__texto strong { overflow: hidden; font-size: 13px; font-weight: 570; text-overflow: ellipsis; white-space: nowrap; }
+.concl__texto span, .concl__quem, .concl__data { font-size: 11.5px; color: var(--text-3); }
+.concl__quem { flex: none; }
+.concl__data { flex: none; width: 40px; text-align: right; }
+@media (max-width: 700px) { .concl__rotulo small, .concl__quem { display: none; } }

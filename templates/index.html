@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REDE HG · Sistema de Demandas</title>
+<title>HG Hub</title>
 
 <script>
   // Aplica o tema antes da primeira pintura para não haver flash de tela clara.
@@ -39,7 +39,7 @@
   <!-- layout "Login 3" (hexui.sh): formulário à esquerda, foto à direita -->
   <main class="login__panel">
     <form id="form-login" class="login__form" novalidate>
-      <img class="login__gota" src="/logo.png" alt="REDE HG">
+      <img class="login__gota" src="/logo.png" alt="HG Hub">
       <h1>Bem-vindo de volta</h1>
       <p>Entre na sua conta para continuar</p>
 
@@ -112,7 +112,7 @@
       </div>
       <div class="dock-separator" role="separator" aria-orientation="vertical"></div>
       <div class="dock-icon hidden" id="nav-admin-bloco">
-        <button type="button" class="dock-tile" data-action="open-admin-usuarios" aria-label="Gerenciar usuários">
+        <button type="button" class="dock-tile" data-action="open-admin-usuarios" data-view="usuarios" aria-label="Gerenciar usuários">
           <i class="ph ph-users-three"></i>
         </button>
         <span class="dock-label">Gerenciar usuários</span>
@@ -134,8 +134,7 @@
         <div class="topbar__brand">
           <div class="topbar__logo"><img src="/logo.png" alt=""></div>
           <div class="topbar__brandname">
-            <strong>REDE HG</strong>
-            <span>Demandas</span>
+            <strong>HG Hub</strong>
           </div>
         </div>
         <div class="topbar__divider"></div>
@@ -229,6 +228,21 @@
 
         <div class="kpis" id="kpis"></div>
 
+        <div class="panel concl">
+          <div class="panel__head">
+            <div>
+              <h3 class="panel__title">Concluídas por mês</h3>
+              <p class="panel__sub">Clique em um mês para ver quais foram</p>
+            </div>
+          </div>
+          <div class="panel__body">
+            <div class="concl__barras" id="concl-barras"></div>
+          </div>
+          <p class="concl__titulo" id="concl-titulo" aria-live="polite"></p>
+          <div class="concl__lista" id="concl-lista"></div>
+          <button type="button" class="concl__todas hidden" id="concl-todas" data-action="concluidas-todas"></button>
+        </div>
+
         <div class="dash-grid">
           <div class="panel">
             <div class="panel__head">
@@ -294,6 +308,31 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- ---------- TODAS AS CONCLUÍDAS DO MÊS ---------- -->
+      <section id="view-concluidas" class="view hidden">
+        <div class="concl-tela__topo">
+          <button type="button" class="btn btn--secondary" data-action="concluidas-voltar"><i class="ph ph-arrow-left"></i> Voltar</button>
+          <div class="input-icon concl-tela__busca">
+            <i class="ph ph-magnifying-glass"></i>
+            <input type="search" id="concl-busca" class="input" placeholder="Buscar por demanda, pasta ou responsável" aria-label="Buscar nas concluídas">
+          </div>
+        </div>
+        <div class="panel concl">
+          <p class="concl__titulo" id="concl-tela-titulo"></p>
+          <div class="concl__lista concl__lista--cheia" id="concl-tela-lista"></div>
+        </div>
+      </section>
+
+      <!-- ---------- USUÁRIOS (Conta Mestre) ---------- -->
+      <section id="view-usuarios" class="view hidden">
+        <div class="input-icon admin-busca">
+          <i class="ph ph-magnifying-glass"></i>
+          <input type="search" id="admin-usuarios-busca" class="input" placeholder="Buscar por nome, e-mail ou setor" aria-label="Buscar usuários">
+        </div>
+        <div id="admin-usuarios-aviso"></div>
+        <div class="admin-users-list" id="admin-usuarios-lista"></div>
       </section>
 
       <!-- ---------- ESTRUTURA ---------- -->
@@ -871,31 +910,6 @@
         <button class="btn btn--secondary" data-action="close-modal" data-modal="modal-tarefa">Cancelar</button>
         <button class="btn btn--primary" data-action="save-task"><i class="ph ph-check"></i> Salvar demanda</button>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- Gerenciar usuários (Conta Mestre) -->
-<div id="modal-usuarios" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-usuarios">
-  <div class="modal__card">
-    <div class="modal__head">
-      <div class="modal__heading">
-        <div class="modal__mark"><i class="ph ph-users-three"></i></div>
-        <div>
-          <h3 class="modal__title" id="titulo-usuarios">Gerenciar usuários</h3>
-          <p class="modal__sub">Setor e acesso de Conta Mestre de cada pessoa</p>
-        </div>
-      </div>
-      <button class="icon-btn" data-action="close-modal" data-modal="modal-usuarios" aria-label="Fechar"><i class="ph ph-x"></i></button>
-    </div>
-    <div class="modal__body">
-      <p class="field__hint" style="margin-bottom:12px">Conta Mestre vê e gerencia todos os setores; mudar o setor de alguém aqui muda o que essa pessoa enxerga imediatamente.</p>
-      <div id="admin-usuarios-aviso"></div>
-      <div class="admin-users-list" id="admin-usuarios-lista"></div>
-      <p class="field__hint admin-users-rodape"><i class="ph ph-folder-simple-lock"></i> Estes acessos ficam gravados no arquivo <strong>permissoes_contas.json</strong>, na mesma pasta compartilhada dos dados do sistema, e valem para todos os computadores. Computadores com uma versão antiga do programa não respeitam setor nem Mestre — atualize-os.</p>
-    </div>
-    <div class="modal__foot">
-      <button class="btn btn--secondary" data-action="close-modal" data-modal="modal-usuarios">Fechar</button>
     </div>
   </div>
 </div>

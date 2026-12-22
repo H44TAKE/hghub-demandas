@@ -981,6 +981,24 @@ export async function salvarTarefa(botao) {
    só quando a animação termina a lista é atualizada. Se a API recusar, o botão desenrola de volta (e a API já avisa).
    ============================================================ */
 const EXCLUSOES = {
+  usuario: {
+    contexto: (id) => state.dados.usuarios.find((u) => u.id === id),
+    confirmar: (usuario) => {
+      const demandas = todasAsTarefas().filter((t) => t.responsavel_id === usuario?.id).length;
+      return confirmar({
+        titulo: 'Excluir usuário',
+        texto: `A conta de "${nomeDoUsuario(usuario)}" (${usuario?.email || ''}) será removida permanentemente e a pessoa não entra mais.`
+          + (demandas ? ` ${demandas} ${plural(demandas, 'demanda dela fica', 'demandas dela ficam')} sem responsável, com o nome anotado no histórico.` : ''),
+        acao: 'Excluir',
+        perigo: true,
+      });
+    },
+    apagar: (id) => api.excluirUsuario(id),
+    depois: async (usuario) => {
+      await sincronizar();
+      toast('Usuário excluído', nomeDoUsuario(usuario));
+    },
+  },
   pasta: {
     contexto: (id) => state.dados.pastas.find((p) => p.id === id),
     confirmar: (pasta) => confirmar({

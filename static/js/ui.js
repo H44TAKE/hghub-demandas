@@ -273,6 +273,8 @@ const TITULOS = {
   pastas: ['Estrutura', 'Pastas, projetos e demandas da equipe.'],
   calendario: ['Calendário', 'Vencimentos distribuídos no mês.'],
   manutencao: ['Frota & Manutenção', 'Revisões e trocas de óleo em dia.'],
+  concluidas: ['Concluídas', 'Todas as demandas concluídas no mês.'],
+  usuarios: ['Usuários', 'Setores e acessos de cada pessoa.'],
 };
 
 export function registrarView(nome, render) {

@@ -26,6 +26,7 @@ import {
 const ROTULOS_ITEM = {
   revisao: { titulo: 'Próxima revisão', icone: 'ph-wrench' },
   oleo_motor: { titulo: 'Óleo do motor', icone: 'ph-drop' },
+  aditivo: { titulo: 'Aditivo', icone: 'ph-flask' },
   oleo_cambio: { titulo: 'Óleo do câmbio', icone: 'ph-gear-six' },
   oleo_diferencial: { titulo: 'Óleo do diferencial', icone: 'ph-circle-dashed' },
 };
@@ -48,6 +49,8 @@ const LEGENDA_CAMPO = {
   km_atual: 'KM atual',
   'revisao.ultima_data': 'Última data de revisão',
   'revisao.ultima_km': 'Última km de revisão',
+  'aditivo.ultima_data': 'Última data de aditivo',
+  'aditivo.ultima_km': 'Última km de aditivo',
   'oleo_cambio.ultima_data': 'Última data de óleo do câmbio',
   'oleo_cambio.ultima_km': 'Última km de óleo do câmbio',
   'oleo_diferencial.ultima_data': 'Última data de óleo do diferencial',
@@ -152,17 +155,6 @@ function linhaItem(chave, item, kmAtual, cod = null) {
     </div>`;
 }
 
-/** O card desta aba resume o veículo pelo status da PRÓXIMA REVISÃO, e só
- * dela - de propósito, diferente do `status_geral` (que é o pior status
- * entre as 5 frentes: revisão e os 3 óleos, e continua sendo usado
- * assim no Dashboard Geral/Health Score/Prontuário). Pedido do setor: óleo
- * vencido não devem acender o aviso vermelho aqui - só a revisão
- * em si. As outras 4 linhas expansíveis continuam com o badge individual de
- * cada uma (ver `linhaItem`), então aquele detalhe não se perde. */
-function statusProximaRevisao(v) {
-  return v.revisao?.status ?? null;
-}
-
 /** Campos editáveis de um veículo da aba "Revisões e óleo": abrem logo abaixo da linha da tabela
  * quando a pessoa clica nela (ver `manutencao_abas.js`). */
 function corpoVeiculo(v) {
@@ -176,6 +168,7 @@ function corpoVeiculo(v) {
       <div class="maba-revisao__itens">
         ${linhaItem('revisao', v.revisao, v.km_atual, v.cod)}
         ${linhaItem('oleo_motor', v.oleo_motor, v.km_atual, v.cod)}
+        ${linhaItem('aditivo', v.aditivo, v.km_atual, v.cod)}
         ${linhaItem('oleo_cambio', v.oleo_cambio, v.km_atual, v.cod)}
         ${linhaItem('oleo_diferencial', v.oleo_diferencial, v.km_atual, v.cod)}
       </div>
@@ -190,7 +183,7 @@ function corpoVeiculo(v) {
  * veículo em memória, para uma edição feita no app aparecer na hora, sem baixar a planilha de novo. */
 function linhaRevisaoLocal(v) {
   const revisao = v.revisao || {};
-  const status = statusProximaRevisao(v);
+  const status = v.status_geral ?? null; // pior status: revisão, aditivo e óleos
   const placa = (v.placa || '').trim().toUpperCase();
   return {
     placa,
@@ -210,6 +203,7 @@ function linhaRevisaoLocal(v) {
       revisao_km_falta: revisao.km_falta ?? null,
       status,
       oleo_motor: v.oleo_motor?.status ?? null,
+      aditivo: v.aditivo?.status ?? null,
       oleo_cambio: v.oleo_cambio?.status ?? null,
       oleo_diferencial: v.oleo_diferencial?.status ?? null,
       media_km_mes: v.media_km_mes ?? null,
@@ -1487,6 +1481,7 @@ function renderizarProntuario(dados, listaDemandas) {
         </div>
         ${linhaItem('revisao', v.revisao, v.km_atual)}
         ${linhaItem('oleo_motor', v.oleo_motor, v.km_atual)}
+        ${linhaItem('aditivo', v.aditivo, v.km_atual)}
         ${linhaItem('oleo_cambio', v.oleo_cambio, v.km_atual)}
         ${linhaItem('oleo_diferencial', v.oleo_diferencial, v.km_atual)}
       </div>`);

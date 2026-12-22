@@ -521,6 +521,39 @@ def api_usuario_gerenciar(usuario_id):
     return resultado
 
 
+@api.post("/usuario/<usuario_id>/excluir")
+def api_usuario_excluir(usuario_id):
+    """Só a Conta Mestre exclui contas, e nunca a própria (assim sempre sobra uma Mestre).
+    As demandas da pessoa ficam sem responsável, com o nome anotado no histórico."""
+    negado = exigir_conta_mestre()
+    if negado:
+        return negado
+
+    with sistema.transacao():
+        requisitante = usuario_da_requisicao()
+        alvo = sistema.buscar_usuario(usuario_id)
+        if not alvo:
+            return erro("Usuário não encontrado.", 404)
+        if requisitante and alvo.id == requisitante.id:
+            return erro("Você não pode excluir a sua própria conta.")
+
+        autor = requisitante.nome_display if requisitante else "Sistema"
+        demandas = 0
+        for pasta in sistema.pastas:
+            for projeto in pasta.projetos:
+                for tarefa in projeto.tarefas:
+                    if tarefa.responsavel and tarefa.responsavel.id == alvo.id:
+                        tarefa.adicionar_historico(f"Conta de {alvo.nome_display} excluída: demanda ficou sem responsável", autor)
+                        tarefa.responsavel = None
+                        demandas += 1
+
+        sistema.usuarios = [u for u in sistema.usuarios if u.id != alvo.id]
+        sistema.sessoes = {k: s for k, s in sistema.sessoes.items() if s.get("usuario_id") != alvo.id}
+        log.warning("Conta %s excluída por %s (%s demandas sem responsável).", alvo.email, autor, demandas)
+
+    return jsonify({"success": True, "demandas_sem_responsavel": demandas})
+
+
 # ==============================================================
 # SETORES
 # ==============================================================

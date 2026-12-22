@@ -103,6 +103,7 @@ export const api = {
   temaLocal: (tema) => requisicao('/api/tema-local', { metodo: 'POST', corpo: { tema }, silencioso: true }),
   temaLocalObter: () => requisicao('/api/tema-local', { silencioso: true }),
   atualizarPerfil: (dados) => requisicao('/api/perfil/atualizar', { metodo: 'POST', corpo: dados }),
+  excluirUsuario: (usuarioId) => requisicao(`/api/usuario/${usuarioId}/excluir`, { metodo: 'POST' }),
   gerenciarUsuario: (usuarioId, dados) => requisicao(`/api/usuario/${usuarioId}/gerenciar`, { metodo: 'POST', corpo: dados }),
 
   /* Dados */
