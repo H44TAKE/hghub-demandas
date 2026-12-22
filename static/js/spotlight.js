@@ -636,15 +636,14 @@ function executarItem(item) {
   if (!item) return;
   if (item.tipo === 'pagina') { ganchos.navegar?.(item.chave); return; }
   if (item.tipo === 'demanda') { ganchos.abrirTarefa?.(item.id); return; }
-  // Pasta/projeto: abre a tela Estrutura com a pasta (e o projeto) expandidos e leva o olho até ele.
-  state.recolhidos.pastas.delete(item.tipo === 'pasta' ? item.id : item.pastaId);
-  if (item.tipo === 'projeto') state.recolhidos.projetos.delete(item.id);
+  // Pasta/projeto: abre a tela Estrutura com o projeto escolhido e leva o olho até o item no menu.
+  const pastaId = item.tipo === 'pasta' ? item.id : item.pastaId;
+  state.projetoAberto = item.tipo === 'projeto' ? item.id
+    : state.dados.pastas.find((p) => p.id === pastaId)?.projetos[0]?.id || state.projetoAberto;
+  state.pastaAberta = item.tipo === 'pasta' ? pastaId : '';
   ganchos.navegar?.('pastas');
   ganchos.renderEstrutura?.();
-  setTimeout(() => {
-    const botao = document.querySelector(`[data-gulp-excluir="${item.tipo === 'pasta' ? 'pasta' : 'projeto'}"][data-id="${item.id}"]`);
-    destacar(botao?.closest(item.tipo === 'pasta' ? '.folder' : 'article'));
-  }, 120);
+  setTimeout(() => destacar(document.querySelector(`[data-nav="${item.tipo}:${item.id}"]`)), 120);
 }
 
 /* ---- abrir / fechar ---- */

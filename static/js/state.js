@@ -8,7 +8,8 @@ export const state = {
   usuario: null,
   view: 'dashboard',
   filtros: { busca: '', status: '', prioridade: '', responsavel: '', prazo: '', etiqueta: '', concluidas: 'ocultas' },
-  recolhidos: { pastas: new Set(), projetos: new Set() },
+  pastaAberta: '',
+  projetoAberto: '',
   tarefaEmEdicao: null,
   mesCalendario: new Date(),
 };

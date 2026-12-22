@@ -23,7 +23,7 @@ import {
   solicitarCodigo, validarCodigo, redefinirSenha, abrirEdicaoDeNome, salvarNome, trocarAvatar,
 } from './auth.js';
 import {
-  renderEstrutura, aplicarFiltros, lerFiltros, mostrarConcluidas, limparFiltros, definirFiltro, alternarPasta, alternarProjeto, alternarFavorito,
+  renderEstrutura, aplicarFiltros, lerFiltros, mostrarConcluidas, limparFiltros, alternarFiltros, definirFiltro, abrirPasta, abrirProjeto, alternarGrupo, alternarFavorito,
   abrirModalPasta, salvarPasta, abrirModalProjeto, salvarProjeto, iniciarBotoesExcluir,
   abrirNovaTarefa, abrirEdicaoTarefa, salvarTarefa, alternarStatusTarefa,
   trocarAba, alternarAvancado, alternarDependencia, enviarAnexo, adicionarComentario,
@@ -111,18 +111,20 @@ const acoes = {
   'new-folder': () => abrirModalPasta(),
   'edit-folder': (alvo) => abrirModalPasta(alvo.dataset.id, alvo.dataset.nome, alvo.dataset.cor, alvo.dataset.setor),
   'save-folder': salvarPasta,
-  'toggle-folder': (alvo) => alternarPasta(alvo.dataset.id),
+  'abrir-pasta': (alvo) => abrirPasta(alvo.dataset.id),
 
   'new-project': (alvo) => abrirModalProjeto(alvo.dataset.pasta),
   'edit-project': (alvo) => abrirModalProjeto('', alvo.dataset.id, alvo.dataset.nome),
   'save-project': salvarProjeto,
-  'toggle-project': (alvo) => alternarProjeto(alvo.dataset.id),
+  'abrir-projeto': (alvo) => abrirProjeto(alvo.dataset.id),
+  'toggle-grupo': (alvo) => alternarGrupo(alvo.dataset.grupo),
 
   'toggle-fav': (alvo) => alternarFavorito(alvo.dataset.item),
   'meudia-concluir': (alvo) => concluirMinhaDemanda(alvo.dataset.id),
   'importar-demandas': abrirImportarDemandas,
   'importar-confirmar': confirmarImportacao,
   'clear-filters': limparFiltros,
+  'toggle-filtros': (alvo) => alternarFiltros(alvo),
   'mostrar-concluidas': mostrarConcluidas,
 
   /* Demandas */

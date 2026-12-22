@@ -5,6 +5,7 @@
 
 import { api, carregarDados } from './api.js';
 import { criarBotaoGulp } from './botao-gulp.js';
+import { desenharMenu } from './menu-projetos.js';
 import {
   state, el, qs, valor, definirValor, mostrar, escapar, cortar, plural,
   avatarHTML, dataBR, paraData, venceEm, diasAte, normalizar, todasAsTarefas, buscarTarefa,
@@ -50,6 +51,14 @@ function sincronizarControles() {
     const campo = el(id);
     if (campo && campo.value !== (state.filtros[chave] ?? '')) campo.value = state.filtros[chave] ?? '';
   }));
+
+  const contador = el('filtros-total');
+  if (contador) {
+    const { status, prioridade, responsavel, prazo, etiqueta, concluidas } = state.filtros;
+    const total = [status, prioridade, responsavel, prazo, etiqueta, concluidas && concluidas !== 'ocultas'].filter(Boolean).length;
+    contador.textContent = total || '';
+    contador.classList.toggle('hidden', !total);
+  }
 }
 
 /** Os filtros escolhidos sao lembrados: ao reabrir o app a lista continua como a pessoa deixou. */
@@ -73,6 +82,15 @@ export function lerFiltros() {
   state.filtros = { ...state.filtros, ...lido, concluidas: lido.concluidas || 'ocultas' };
   sincronizarControles();
   gravarFiltros();
+}
+
+/** Abre e fecha o painel com os filtros da Estrutura. */
+export function alternarFiltros(botao) {
+  const painel = el('filtros-painel');
+  if (!painel) return;
+  const abrir = painel.classList.contains('hidden');
+  painel.classList.toggle('hidden', !abrir);
+  botao.setAttribute('aria-expanded', String(abrir));
 }
 
 export function aplicarFiltros() {
@@ -169,83 +187,74 @@ function preencherFiltroResponsaveis() {
 /* ============================================================
    RENDERIZAÇÃO
    ============================================================ */
-function badgesDaTarefa(tarefa) {
-  const badges = [];
+/** Prazo curto da linha: "Hoje", "Amanhã", "12/12" (com o ano só se não for o atual). */
+function prazoDaTarefa(tarefa) {
+  const curta = (data) => {
+    const texto = dataBR(data);
+    return texto.endsWith(`/${new Date().getFullYear()}`) ? texto.slice(0, 5) : texto;
+  };
+  const detalhe = [];
+  if (tarefa.data_previsao) detalhe.push(`Previsão: ${dataBR(tarefa.data_previsao)}`);
 
-  if (tarefa.prioridade) {
-    const meta = metaPrioridade(tarefa.prioridade);
-    badges.push(`<span class="badge ${meta.badge}"><i class="ph ${meta.icone}"></i>${escapar(tarefa.prioridade)}</span>`);
-  }
-  if (tarefa.etiqueta?.nome) {
-    badges.push(`<span class="badge badge--solid" style="background:${escapar(tarefa.etiqueta.cor || '#94A3B8')}">${escapar(tarefa.etiqueta.nome)}</span>`);
-  }
-  if (tarefa.bloqueada && !tarefa.concluida) {
-    badges.push('<span class="badge badge--neutral"><i class="ph ph-lock-simple"></i>Bloqueada</span>');
-  }
-  return badges.join('');
-}
-
-function datasDaTarefa(tarefa) {
-  const pills = [];
-  const atrasada = tarefa.atrasada && !tarefa.concluida;
-
-  if (tarefa.data_previsao) {
-    pills.push(`<span class="date-pill date-pill--plan"><i class="ph ph-calendar-plus"></i>Prev. ${dataBR(tarefa.data_previsao)}</span>`);
+  if (tarefa.concluida && tarefa.data_conclusao) {
+    detalhe.push(`Concluída em ${dataBR(tarefa.data_conclusao)}`);
+    return `<span class="task__prazo is-feito" title="${escapar(detalhe.join(' · '))}"><i class="ph ph-check"></i>${curta(tarefa.data_conclusao)}</span>`;
   }
 
   const vencimento = venceEm(tarefa);
-  if (vencimento) {
-    const classe = tarefa.concluida ? 'date-pill--plan' : (atrasada ? 'date-pill--late' : 'date-pill--due');
-    const icone = atrasada ? 'ph-warning' : 'ph-hourglass-medium';
-    pills.push(`<span class="date-pill ${classe}"><i class="ph ${icone}"></i>Venc. ${dataBR(vencimento)}</span>`);
-  }
+  if (!vencimento) return `<span class="task__prazo" title="${escapar(detalhe.join(' · '))}"></span>`;
 
-  if (tarefa.concluida && tarefa.data_conclusao) {
-    pills.push(`<span class="date-pill date-pill--done"><i class="ph ph-check-circle"></i>Concl. ${dataBR(tarefa.data_conclusao)}</span>`);
-  }
-
-  return pills.length ? `<div class="task__dates">${pills.join('')}</div>` : '';
+  detalhe.push(`Vencimento: ${dataBR(vencimento)}`);
+  const dias = diasAte(vencimento);
+  const atrasada = tarefa.atrasada && !tarefa.concluida;
+  const texto = dias === 0 ? 'Hoje' : (dias === 1 ? 'Amanhã' : curta(vencimento));
+  const classe = atrasada ? 'is-atrasado' : (!tarefa.concluida && (dias === 0 || dias === 1) ? 'is-perto' : '');
+  return `<span class="task__prazo ${classe}" title="${escapar(detalhe.join(' · '))}">${atrasada ? '<i class="ph ph-warning"></i>' : ''}${texto}</span>`;
 }
 
-function htmlTarefa(tarefa) {
-  const meta = metaPrioridade(tarefa.prioridade);
+/** Ao lado do título: selos coloridos de prioridade e etiqueta, depois o resto em cinza. */
+function extrasDaTarefa(tarefa) {
+  const extras = [];
+  if (tarefa.prioridade) {
+    const meta = metaPrioridade(tarefa.prioridade);
+    extras.push(`<span class="badge ${meta.badge}"><i class="ph ${meta.icone}"></i>${escapar(tarefa.prioridade)}</span>`);
+  }
+  if (tarefa.etiqueta?.nome) {
+    extras.push(`<span class="badge badge--solid" style="background:${escapar(tarefa.etiqueta.cor || '#94A3B8')}">${escapar(tarefa.etiqueta.nome)}</span>`);
+  }
+  if (tarefa.cidade) extras.push(`<span class="task__extra">${escapar(tarefa.cidade)}</span>`);
+  if (tarefa.bloqueada && !tarefa.concluida) extras.push('<span class="task__extra" title="Bloqueada"><i class="ph ph-lock-simple"></i></span>');
+  if (tarefa.comentarios?.length) extras.push(`<span class="task__extra" title="Comentários"><i class="ph ph-chat-circle-dots"></i>${tarefa.comentarios.length}</span>`);
+  if (tarefa.anexos?.length) extras.push(`<span class="task__extra" title="Anexos"><i class="ph ph-paperclip"></i>${tarefa.anexos.length}</span>`);
+  return extras.join('');
+}
+
+function htmlTarefa(tarefa, deOnde = '') {
   const classes = [
     'task',
     tarefa.prioridade === 'Alta' ? 'task--alta' : '',
     tarefa.prioridade === 'Média' ? 'task--media' : '',
-    tarefa.prioridade === 'Baixa' ? 'task--baixa' : '',
     tarefa.concluida ? 'is-done' : '',
     tarefa.bloqueada && !tarefa.concluida ? 'is-blocked' : '',
   ].filter(Boolean).join(' ');
 
   const proximoStatus = tarefa.concluida ? 'Pendente' : 'Concluída';
-  const badges = badgesDaTarefa(tarefa);
+  const prioridade = tarefa.prioridade ? ` (prioridade ${tarefa.prioridade})` : '';
+  const responsavel = tarefa.responsavel_nome || 'Não atribuído';
 
   return `
     <div class="${classes}" data-task-id="${escapar(tarefa.id)}">
       <button class="check ${tarefa.concluida ? 'is-done' : ''}"
               data-action="toggle-task" data-id="${escapar(tarefa.id)}" data-status="${proximoStatus}"
-              aria-label="${tarefa.concluida ? 'Reabrir demanda' : 'Concluir demanda'}">
+              title="${escapar((tarefa.concluida ? 'Reabrir' : 'Concluir') + prioridade)}"
+              aria-label="${escapar((tarefa.concluida ? 'Reabrir demanda' : 'Concluir demanda') + prioridade)}">
         <i class="ph-fill ph-check"></i>
       </button>
 
       <div class="task__body">
-        <div class="task__line">
-          <span class="task__title">${escapar(tarefa.titulo)}</span>
-          ${badges}
-        </div>
-
-        <div class="task__meta">
-          <span class="task__meta-item">
-            ${avatarHTML(tarefa.responsavel_nome, tarefa.responsavel_foto, 'xs')}
-            <span>${escapar(tarefa.responsavel_nome || 'Não atribuído')}</span>
-          </span>
-          ${tarefa.cidade ? `<span class="task__meta-item"><i class="ph ph-map-pin"></i>${escapar(tarefa.cidade)}</span>` : ''}
-          ${tarefa.comentarios?.length ? `<span class="task__meta-item"><i class="ph ph-chat-circle-dots"></i>${tarefa.comentarios.length}</span>` : ''}
-          ${tarefa.anexos?.length ? `<span class="task__meta-item"><i class="ph ph-paperclip"></i>${tarefa.anexos.length}</span>` : ''}
-        </div>
-
-        ${datasDaTarefa(tarefa)}
+        <span class="task__title" title="${escapar(tarefa.titulo)}">${escapar(tarefa.titulo)}</span>
+        ${deOnde ? `<span class="task__extra">${escapar(deOnde)}</span>` : ''}
+        ${extrasDaTarefa(tarefa)}
       </div>
 
       <div class="task__actions">
@@ -254,136 +263,129 @@ function htmlTarefa(tarefa) {
         </button>
         <span class="gp-slot" data-gulp-excluir="tarefa" data-id="${escapar(tarefa.id)}"></span>
       </div>
+
+      <span class="task__dono" title="${escapar(responsavel)}">
+        ${tarefa.responsavel_id ? avatarHTML(tarefa.responsavel_nome, tarefa.responsavel_foto, 'xs') : ''}
+      </span>
+      ${prazoDaTarefa(tarefa)}
     </div>`;
 }
 
-function htmlProjeto(projeto, tarefasVisiveis) {
-  const recolhido = state.recolhidos.projetos.has(projeto.id);
-  const total = projeto.tarefas.length;
-  const concluidas = projeto.tarefas.filter((t) => t.concluida).length;
-  const pendentes = total - concluidas;
-  const progresso = projeto.progresso || 0;
+/* ---------- Estrutura: menu de projetos à esquerda, demandas por urgência à direita ---------- */
+const CHAVE_PROJETO = 'hg_projeto_aberto';
+let recorte = '';                              // projeto escolhido enquanto há filtro ("" = todos)
+const grupos = { depois: false, canceladas: false };  // os demais começam abertos
 
-  const ocultas = projeto.tarefas.filter((t) => t.concluida && !tarefasVisiveis.includes(t)).length;
-  const avisoOcultas = ocultas
-    ? `<button type="button" class="link-btn" data-action="mostrar-concluidas"><i class="ph ph-eye"></i> ${ocultas} ${plural(ocultas, 'concluída oculta', 'concluídas ocultas')} — mostrar</button>`
-    : '';
-  const corpo = tarefasVisiveis.length
-    ? tarefasVisiveis.map(htmlTarefa).join('') + avisoOcultas
-    : `<div class="empty empty--sm">
-         <p class="empty__text">${temFiltro() ? 'Nenhuma demanda corresponde aos filtros.' : (ocultas ? 'Tudo concluído por aqui.' : 'Nenhuma demanda neste projeto ainda.')}</p>
-         ${avisoOcultas}
-       </div>`;
+const GRUPOS = [
+  ['atrasadas', 'Atrasadas'], ['semana', 'Esta semana'], ['depois', 'Depois'],
+  ['sem', 'Sem prazo'], ['concluidas', 'Concluídas'], ['canceladas', 'Canceladas'],
+];
 
-  return `
-    <article class="project">
-      <div class="project__head ${recolhido ? 'is-collapsed' : ''}" data-action="toggle-project" data-id="${escapar(projeto.id)}">
-        <i class="ph ph-caret-down project__caret"></i>
-        <span class="project__name">${escapar(projeto.nome)}</span>
-
-        <div class="project__counts">
-          <span class="badge badge--neutral num" title="Total de demandas"><i class="ph ph-list-checks"></i>${total}</span>
-          ${concluidas ? `<span class="badge badge--green num" title="Concluídas"><i class="ph ph-check"></i>${concluidas}</span>` : ''}
-          ${pendentes ? `<span class="badge badge--gold num" title="Em aberto"><i class="ph ph-clock"></i>${pendentes}</span>` : ''}
-        </div>
-
-        <div class="project__progress">
-          <div class="progress"><div class="progress__fill ${progresso === 100 ? 'is-complete' : ''}" style="width:${progresso}%"></div></div>
-          <span class="project__pct">${progresso}%</span>
-        </div>
-
-        <div class="project__actions" data-action="noop">
-          <button class="btn btn--secondary btn--sm" data-action="new-task" data-projeto="${escapar(projeto.id)}">
-            <i class="ph ph-plus"></i> Demanda
-          </button>
-          <button class="icon-btn" data-action="edit-project" data-id="${escapar(projeto.id)}" data-nome="${escapar(projeto.nome)}" aria-label="Renomear projeto">
-            <i class="ph ph-pencil-simple"></i>
-          </button>
-          <span class="gp-slot" data-gulp-excluir="projeto" data-id="${escapar(projeto.id)}"></span>
-        </div>
-      </div>
-
-      <div class="project__body ${recolhido ? 'is-hidden' : ''}">${corpo}</div>
-    </article>`;
+function grupoDaTarefa(tarefa) {
+  if (tarefa.concluida) return 'concluidas';
+  if (tarefa.status?.nome === 'Cancelada') return 'canceladas';
+  const dias = diasAte(venceEm(tarefa));
+  if (tarefa.atrasada || (dias !== null && dias < 0)) return 'atrasadas';
+  if (dias === null) return 'sem';
+  return dias <= 7 ? 'semana' : 'depois';
 }
 
-function htmlPasta(pasta, projetosVisiveis) {
-  const recolhida = state.recolhidos.pastas.has(pasta.id);
-  const favorito = state.usuario?.favoritos?.includes(`pasta_${pasta.id}`);
-  const cor = pasta.cor_fundo || '#0D3B8C';
-  const totalProjetos = pasta.projetos.length;
-  const totalTarefas = pasta.projetos.reduce((soma, p) => soma + p.tarefas.length, 0);
-
-  const corpo = projetosVisiveis.length
-    ? projetosVisiveis.map((item) => htmlProjeto(item.projeto, item.tarefas)).join('')
-    : `<div class="empty empty--sm">
-         <div class="empty__icon"><i class="ph ph-stack"></i></div>
-         <p class="empty__text">${temFiltro() ? 'Nenhum projeto corresponde aos filtros.' : 'Esta pasta ainda não tem projetos.'}</p>
-       </div>`;
-
-  return `
-    <section class="folder">
-      <div class="folder__head ${recolhida ? 'is-collapsed' : ''}" data-action="toggle-folder" data-id="${escapar(pasta.id)}">
-        <span class="folder__accent" style="background:${escapar(cor)}"></span>
-        <i class="ph ph-caret-down folder__caret"></i>
-        <span class="folder__icon" style="background:${escapar(cor)}"><i class="ph-fill ph-folder"></i></span>
-
-        <div class="folder__info">
-          <h3 class="folder__name">${escapar(pasta.nome)}</h3>
-          <p class="folder__meta">${totalProjetos} ${plural(totalProjetos, 'projeto', 'projetos')} · ${totalTarefas} ${plural(totalTarefas, 'demanda', 'demandas')}</p>
-        </div>
-
-        <div class="folder__actions" data-action="noop">
-          <button class="icon-btn icon-btn--gold ${favorito ? 'is-on' : ''}" data-action="toggle-fav" data-item="pasta_${escapar(pasta.id)}" aria-label="Favoritar pasta">
-            <i class="${favorito ? 'ph-fill' : 'ph'} ph-star"></i>
-          </button>
-          <button class="btn btn--secondary btn--sm" data-action="new-project" data-pasta="${escapar(pasta.id)}">
-            <i class="ph ph-plus"></i> Projeto
-          </button>
-          <button class="icon-btn" data-action="edit-folder" data-id="${escapar(pasta.id)}" data-nome="${escapar(pasta.nome)}" data-cor="${escapar(cor)}" data-setor="${escapar(pasta.setor || '')}" aria-label="Editar pasta">
-            <i class="ph ph-pencil-simple"></i>
-          </button>
-          <span class="gp-slot" data-gulp-excluir="pasta" data-id="${escapar(pasta.id)}"></span>
-        </div>
-      </div>
-
-      <div class="folder__body ${recolhida ? 'is-hidden' : ''}">${corpo}</div>
-    </section>`;
+/** Todos os projetos, com a pasta de cada um; pastas favoritas primeiro. */
+function pastasEmOrdem() {
+  const favoritos = state.usuario?.favoritos || [];
+  const peso = (pasta) => (favoritos.includes(`pasta_${pasta.id}`) ? 0 : 1);
+  return [...state.dados.pastas].sort((x, y) => peso(x) - peso(y));
 }
 
-function renderFavoritos() {
-  const bloco = el('favoritos-bloco');
-  const lista = el('favoritos-lista');
-  if (!bloco || !lista) return;
+function projetoEscolhido() {
+  const todos = pastasEmOrdem().flatMap((pasta) => (pasta.projetos || []).map((projeto) => ({ projeto, pasta })));
+  let salvo = state.projetoAberto;
+  if (!salvo) { try { salvo = localStorage.getItem(CHAVE_PROJETO); } catch (e) { /* modo privado */ } }
+  return todos.find((item) => item.projeto.id === salvo)
+    || todos.find((item) => item.projeto.tarefas.some((t) => !t.concluida))
+    || todos[0] || null;
+}
 
-  const favoritos = (state.usuario?.favoritos || [])
-    .map((chave) => {
-      const [tipo, id] = chave.split('_');
-      if (tipo !== 'pasta') return null;
-      const pasta = state.dados.pastas.find((p) => p.id === id);
-      return pasta ? { chave, pasta } : null;
-    })
-    .filter(Boolean);
+/** Pastas e projetos para o menu em árvore; com filtro, só o que tem resultado. */
+function secoesDoMenu(filtrando) {
+  return pastasEmOrdem().map((pasta) => ({
+    id: pasta.id,
+    titulo: pasta.nome,
+    cor: pasta.cor_fundo || '#0D3B8C',
+    setor: pasta.setor || '',
+    favorito: Boolean(state.usuario?.favoritos?.includes(`pasta_${pasta.id}`)),
+    itens: (pasta.projetos || []).map((projeto) => {
+      const daVez = filtrando
+        ? projeto.tarefas.filter((t) => passaNosFiltros(t, { projeto: projeto.nome, pasta: pasta.nome }))
+        : projeto.tarefas.filter((t) => !t.concluida && t.status?.nome !== 'Cancelada');
+      return {
+        id: projeto.id, nome: projeto.nome, conta: daVez.length,
+        atrasado: daVez.some((t) => grupoDaTarefa(t) === 'atrasadas'),
+      };
+    }).filter((item) => !filtrando || item.conta),
+  })).filter((secao) => !filtrando || secao.itens.length);
+}
 
-  if (!favoritos.length) {
-    bloco.classList.add('hidden');
-    return;
+function htmlGrupos(itens, mostrarProjeto) {
+  const porGrupo = {};
+  itens.forEach((item) => (porGrupo[grupoDaTarefa(item.tarefa)] ||= []).push(item));
+  const presentes = GRUPOS.filter(([chave]) => porGrupo[chave]);
+
+  return presentes.map(([chave, rotulo]) => {
+    const lista = porGrupo[chave];
+    if (chave === 'concluidas') lista.sort((x, y) => (paraData(y.tarefa.data_conclusao) || 0) - (paraData(x.tarefa.data_conclusao) || 0));
+    else lista.sort((x, y) => (paraData(venceEm(x.tarefa)) || Infinity) - (paraData(venceEm(y.tarefa)) || Infinity));
+    const aberto = presentes.length === 1 || grupos[chave] !== false;
+    return `
+      <section class="grupo grupo--${chave}">
+        <button type="button" class="grupo__topo ${aberto ? '' : 'is-collapsed'}" data-action="toggle-grupo" data-grupo="${chave}" aria-expanded="${aberto}">
+          <i class="ph ph-caret-down folder__caret"></i>${rotulo}<span class="grupo__conta num">${lista.length}</span>
+        </button>
+        ${aberto ? `<div class="grupo__lista">${lista.map((i) => htmlTarefa(i.tarefa, mostrarProjeto ? i.projeto.nome : '')).join('')}</div>` : ''}
+      </section>`;
+  }).join('');
+}
+
+function htmlPainel(escolhido, filtrando) {
+  const todos = state.dados.pastas.flatMap((pasta) => (pasta.projetos || []).map((projeto) => ({ projeto, pasta })));
+  const restrito = filtrando ? todos.find((item) => item.projeto.id === recorte) : escolhido;
+  const alvo = restrito ? [restrito] : (filtrando ? todos : []);
+  const itens = alvo.flatMap(({ projeto, pasta }) => projeto.tarefas
+    .filter((t) => passaNosFiltros(t, { projeto: projeto.nome, pasta: pasta.nome }))
+    .map((tarefa) => ({ tarefa, projeto })));
+  const ocultas = alvo.reduce((soma, { projeto, pasta }) => soma + projeto.tarefas.filter((t) => t.concluida
+    && !passaNosFiltros(t, { projeto: projeto.nome, pasta: pasta.nome })).length, 0);
+
+  let topo;
+  if (restrito) {
+    const { projeto, pasta } = restrito;
+    const concluidas = projeto.tarefas.filter((t) => t.concluida).length;
+    topo = `
+      <div class="painel__nome">
+        <p>${escapar(pasta.nome)}</p>
+        <h3>${escapar(projeto.nome)} <span class="num" title="Concluídas">${concluidas}/${projeto.tarefas.length}</span></h3>
+      </div>
+      <div class="painel__acoes">
+        <button class="icon-btn" data-action="edit-project" data-id="${escapar(projeto.id)}" data-nome="${escapar(projeto.nome)}" aria-label="Renomear projeto"><i class="ph ph-pencil-simple"></i></button>
+        <span class="gp-slot" data-gulp-excluir="projeto" data-id="${escapar(projeto.id)}"></span>
+        <button class="btn btn--primary btn--sm" data-action="new-task" data-projeto="${escapar(projeto.id)}"><i class="ph ph-plus"></i> Demanda</button>
+      </div>`;
+  } else if (filtrando) {
+    topo = `<div class="painel__nome"><p>Todos os projetos</p><h3>Resultados <span class="num">${itens.length}</span></h3></div>`;
+  } else {
+    return '<div class="empty"><p class="empty__text">Crie um projeto em uma pasta para começar.</p></div>';
   }
 
-  bloco.classList.remove('hidden');
-  lista.innerHTML = favoritos.map(({ chave, pasta }) => `
-    <div class="fav-card">
-      <span class="folder__icon" style="background:${escapar(pasta.cor_fundo || '#0D3B8C')};width:26px;height:26px;font-size:14px">
-        <i class="ph-fill ph-folder"></i>
-      </span>
-      <div class="fav-card__info">
-        <p class="fav-card__name">${escapar(pasta.nome)}</p>
-        <p class="fav-card__meta">${pasta.projetos.length} ${plural(pasta.projetos.length, 'projeto', 'projetos')}</p>
-      </div>
-      <button class="icon-btn icon-btn--gold is-on" data-action="toggle-fav" data-item="${escapar(chave)}" aria-label="Remover dos favoritos">
-        <i class="ph-fill ph-star"></i>
-      </button>
-    </div>`).join('');
+  const corpo = itens.length
+    ? htmlGrupos(itens, !restrito)
+    : `<div class="empty empty--sm">
+         <p class="empty__text">${filtrando ? 'Nenhuma demanda corresponde aos filtros.' : (ocultas ? 'Tudo concluído por aqui.' : 'Nenhuma demanda neste projeto ainda.')}</p>
+         ${filtrando ? '<button class="btn btn--secondary btn--sm" data-action="clear-filters">Limpar filtros</button>' : ''}
+       </div>`;
+  const aviso = ocultas
+    ? `<button type="button" class="link-btn painel__ocultas" data-action="mostrar-concluidas"><i class="ph ph-eye"></i> ${ocultas} ${plural(ocultas, 'concluída oculta', 'concluídas ocultas')} — mostrar</button>`
+    : '';
+  return `<header class="painel__topo">${topo}</header>${corpo}${aviso}`;
 }
 
 export function renderEstrutura() {
@@ -394,9 +396,9 @@ export function renderEstrutura() {
   preencherFiltroResponsaveis();
   preencherFiltroEtiquetas();
   sincronizarControles();
-  renderFavoritos();
 
   if (!state.dados.pastas.length) {
+    container.className = 'folder-list';
     container.innerHTML = `
       <div class="card empty">
         <div class="empty__icon"><i class="ph ph-folder-notch-plus"></i></div>
@@ -408,39 +410,45 @@ export function renderEstrutura() {
   }
 
   const filtrando = temFiltro();
-  const blocos = [];
+  if (!filtrando) recorte = '';
+  const escolhido = projetoEscolhido();
+  const ativo = filtrando ? recorte : escolhido?.projeto.id;
 
-  state.dados.pastas.forEach((pasta) => {
-    const projetos = (pasta.projetos || []).map((projeto) => ({
-      projeto,
-      tarefas: (projeto.tarefas || []).filter((t) => passaNosFiltros(t, { projeto: projeto.nome, pasta: pasta.nome })),
-    })).filter((item) => !filtrando || item.tarefas.length > 0);
-
-    if (filtrando && !projetos.length) return;
-    blocos.push(htmlPasta(pasta, projetos));
-  });
-
-  container.innerHTML = blocos.length ? blocos.join('') : `
-    <div class="card empty">
-      <div class="empty__icon"><i class="ph ph-magnifying-glass"></i></div>
-      <p class="empty__title">Nenhuma demanda encontrada</p>
-      <p class="empty__text">Ajuste a busca ou limpe os filtros para ver toda a estrutura novamente.</p>
-      <button class="btn btn--secondary" data-action="clear-filters"><i class="ph ph-arrow-counter-clockwise"></i> Limpar filtros</button>
-    </div>`;
+  if (container.className !== 'estrutura') {
+    container.className = 'estrutura';
+    container.innerHTML = '<nav class="estrutura__menu arv" aria-label="Pastas e projetos"></nav><div class="estrutura__painel"></div>';
+  }
+  const secoes = secoesDoMenu(filtrando);
+  // filtrando, todas as pastas com resultado ficam abertas
+  const abertas = new Set(filtrando ? secoes.map((s) => s.id) : [state.pastaAberta || escolhido?.pasta.id].filter(Boolean));
+  desenharMenu(container.querySelector('.estrutura__menu'), secoes, ativo, abertas);
+  container.querySelector('.estrutura__painel').innerHTML = htmlPainel(escolhido, filtrando);
 }
 
 /* ============================================================
-   RECOLHER / EXPANDIR
+   NAVEGAR / RECOLHER
    ============================================================ */
-export function alternarPasta(id) {
-  const conjunto = state.recolhidos.pastas;
-  if (conjunto.has(id)) conjunto.delete(id); else conjunto.add(id);
+/** Clique no título: abre a pasta (uma por vez) e já mostra o primeiro projeto dela. */
+export function abrirPasta(id) {
+  if (temFiltro()) return;
+  const pasta = state.dados.pastas.find((p) => p.id === id);
+  if (!pasta) return;
+  const jaAberta = state.pastaAberta === id || (!state.pastaAberta && projetoEscolhido()?.pasta.id === id);
+  if (jaAberta) return;
+  if (pasta.projetos.length) abrirProjeto(pasta.projetos[0].id);
+  else { state.pastaAberta = id; renderEstrutura(); }
+}
+
+export function abrirProjeto(id) {
+  if (temFiltro()) recorte = recorte === id ? '' : id;
+  state.projetoAberto = id;
+  state.pastaAberta = '';
+  try { localStorage.setItem(CHAVE_PROJETO, id); } catch (e) { /* modo privado */ }
   renderEstrutura();
 }
 
-export function alternarProjeto(id) {
-  const conjunto = state.recolhidos.projetos;
-  if (conjunto.has(id)) conjunto.delete(id); else conjunto.add(id);
+export function alternarGrupo(chave) {
+  grupos[chave] = grupos[chave] === false;
   renderEstrutura();
 }
 
@@ -546,10 +554,14 @@ export async function salvarProjeto() {
   limparInvalido('projeto-nome');
 
   const id = valor('projeto-id');
+  const idsDosProjetos = () => state.dados.pastas.flatMap((p) => p.projetos.map((j) => j.id));
+  const antes = new Set(idsDosProjetos());
   try {
     await api.salvarProjeto({ id, id_pasta: valor('projeto-pasta-id'), nome });
     fecharModal('modal-projeto');
     await sincronizar();
+    const novo = idsDosProjetos().find((outro) => !antes.has(outro));
+    if (novo) abrirProjeto(novo);
     toast(id ? 'Projeto renomeado' : 'Projeto criado', nome);
   } catch (erro) { /* toast já exibido */ }
 }

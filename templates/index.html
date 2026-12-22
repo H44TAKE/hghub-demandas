@@ -79,12 +79,7 @@
 
   <!-- Navegação inferior (dock). O visual e o comportamento vivem em style.css / dock.js. -->
   <div class="dock-wrap">
-    <nav class="dock-shelf" id="dock" aria-label="Navegação principal" data-orientation="horizontal" data-spotlight data-reflection>
-      <span class="dock-deco" aria-hidden="true">
-        <span class="dock-spot"></span>
-        <span class="dock-rim"><span class="dock-rim-light"></span></span>
-        <span class="dock-frame"></span>
-      </span>
+    <nav class="dock-shelf" id="dock" aria-label="Navegação principal">
       <div class="dock-icon">
         <button type="button" class="dock-tile is-active" data-action="nav" data-view="meudia" aria-label="Meu dia" aria-current="page">
           <i class="ph ph-sun-horizon"></i>
@@ -304,7 +299,7 @@
       <!-- ---------- ESTRUTURA ---------- -->
       <section id="view-pastas" class="view hidden">
         <div class="view__bar">
-          <p class="view__hint"><i class="ph ph-tree-structure"></i> Pastas contêm projetos, que contêm as tarefas.</p>
+          <span style="margin-right:auto"></span>
           <button class="btn btn--secondary btn--sm" data-action="importar-demandas">
             <i class="ph ph-file-arrow-up"></i> Importar planilha
           </button>
@@ -318,7 +313,11 @@
             <i class="ph ph-magnifying-glass"></i>
             <input type="search" id="filtro-busca" class="input" placeholder="Buscar por título, descrição, responsável, cidade, projeto, etiqueta..." aria-label="Buscar demandas">
           </div>
-          <select id="filtro-status" class="select select--auto">
+          <button class="btn btn--secondary filters__botao" data-action="toggle-filtros" aria-expanded="false" aria-controls="filtros-painel">
+            <i class="ph ph-sliders-horizontal"></i> Filtros <span class="filters__total hidden" id="filtros-total"></span>
+          </button>
+          <div class="filters__painel hidden" id="filtros-painel">
+          <select id="filtro-status" class="select select--auto" aria-label="Filtrar por status">
             <option value="">Todos os status</option>
             <option value="Pendente">Pendente</option>
             <option value="Em Andamento">Em andamento</option>
@@ -352,11 +351,7 @@
           <button class="icon-btn icon-btn--bordered" data-action="clear-filters" title="Limpar filtros" aria-label="Limpar filtros">
             <i class="ph ph-arrow-counter-clockwise"></i>
           </button>
-        </div>
-
-        <div id="favoritos-bloco" class="hidden">
-          <p class="section-title"><i class="ph-fill ph-star" style="color:var(--gold)"></i> Favoritos</p>
-          <div class="fav-grid" id="favoritos-lista"></div>
+          </div>
         </div>
 
         <div class="folder-list" id="lista-pastas"></div>

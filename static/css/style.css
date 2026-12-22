@@ -1039,330 +1039,67 @@ input[type="date"] {
   pointer-events: none; /* só a prateleira (e os ícones) recebem o mouse; o resto da faixa é transparente */
 }
 
-/* Ganchos de tema: cada variável privada lê uma pública antes, então dá para recolorir a luz por classe. */
+/* Porte do "Animated Dock" (HextaUI): barra clara de 64px, círculos escuros que incham para cima. */
 .dock-shelf {
-  --_dock-accent: var(--dock-accent, var(--brand));
-  --_dock-spot-size: var(--dock-spotlight-size, 140px);
-  --_dock-frame: var(--dock-frame-color, rgba(0, 0, 0, 0.05));
-  --_dock-core: color-mix(in oklab, var(--_dock-accent) 45%, white);
-  --_dock-ease: var(--ease-out);
-
   position: relative;
-  isolation: isolate;
   display: flex;
-  align-items: flex-end; /* ícones nascem da base e incham PARA CIMA, para fora da prateleira */
-  gap: 12px;
+  align-items: flex-end;
+  gap: 16px;
   width: max-content;
   max-width: calc(100vw - 16px);
-  height: 58px;
-  padding: 8px;
+  height: 64px;
+  padding: 0 16px 12px;
   border-radius: 16px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  background: rgba(255, 255, 255, 0.75);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(0, 0, 0, 0.05),
-    0 14px 32px -14px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(12px) saturate(1.5);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  border: 1px solid rgba(24, 24, 27, 0.1);
+  background: rgba(244, 244, 245, 0.85);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   pointer-events: auto;
-  outline: none;
 }
 
 :root[data-theme="dark"] .dock-shelf {
-  --_dock-frame: var(--dock-frame-color, rgba(255, 255, 255, 0.045));
-  border-color: rgba(255, 255, 255, 0.08);
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 1px 0 rgba(0, 0, 0, 0.5),
-    0 18px 40px -14px rgba(0, 0, 0, 0.8);
+  border-color: rgba(250, 250, 250, 0.1);
+  background: rgba(39, 39, 42, 0.85);
 }
 
-/* Camada decorativa: recortada na prateleira e pintada sob os ícones. Os ícones NÃO são recortados
-   (são irmãos, acima desta camada) — por isso podem passar da borda ao inchar. */
-.dock-shelf .dock-deco {
-  position: absolute;
-  inset: -1px;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-/* Moldura interna: um segundo fio de luz logo dentro da borda, com preenchimento iluminado por cima. */
-.dock-shelf .dock-frame {
-  position: absolute;
-  inset: 4px;
-  border: 1px solid var(--_dock-frame);
-  border-radius: calc(1rem - 4px);
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), transparent 60%);
-}
-
-:root[data-theme="dark"] .dock-shelf .dock-frame {
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.025), transparent 60%);
-}
-
-/* O holofote: poça desfocada de luz de destaque com núcleo quase branco, movida só por transform.
-   No claro vira uma película fina da cor de destaque no vidro; no escuro, luz "screen" sobre ele. */
-.dock-shelf .dock-spot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--_dock-spot-size);
-  height: var(--_dock-spot-size);
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--_dock-accent) 20%, transparent) 0%,
-    color-mix(in oklab, var(--_dock-accent) 8%, transparent) 45%,
-    transparent 100%
-  );
-  filter: blur(10px);
-  opacity: 0;
-  transform: translate(calc(var(--dock-x, 0px) - 50%), calc(var(--dock-y, 0px) - 50%));
-  will-change: transform, opacity;
-}
-
-:root[data-theme="dark"] .dock-shelf .dock-spot {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--_dock-core) 50%, transparent) 0%,
-    color-mix(in oklab, var(--_dock-accent) 20%, transparent) 45%,
-    transparent 100%
-  );
-  mix-blend-mode: screen;
-}
-
-/* A borda acesa: um anel de 1px (padding + máscara) com uma mancha desfocada que anda junto com o
-   holofote, então a borda só brilha perto do ponteiro. */
-.dock-shelf .dock-rim {
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-  opacity: 0;
-}
-
-.dock-shelf .dock-rim-light {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 220px;
-  height: 96px;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--_dock-accent) 70%, transparent),
-    transparent
-  );
-  transform: translate(calc(var(--dock-x, 0px) - 50%), calc(var(--dock-y, 0px) - 50%));
-}
-
-:root[data-theme="dark"] .dock-shelf .dock-rim-light {
-  background: radial-gradient(closest-side, var(--_dock-core), transparent);
-}
-
-.dock-shelf[data-hover] .dock-spot {
-  opacity: 1;
-}
-
-.dock-shelf[data-hover] .dock-rim {
-  opacity: 0.9;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .dock-shelf .dock-spot {
-    transition:
-      transform 140ms var(--_dock-ease),
-      opacity 300ms var(--_dock-ease);
-  }
-
-  .dock-shelf .dock-rim-light {
-    transition: transform 140ms var(--_dock-ease);
-  }
-
-  .dock-shelf .dock-rim {
-    transition: opacity 300ms var(--_dock-ease);
-  }
-}
-
-/* Movimento reduzido: a luz fica parada, fraca e centralizada, com ou sem ponteiro por perto. */
-@media (prefers-reduced-motion: reduce) {
-  .dock-shelf .dock-spot,
-  .dock-shelf[data-hover] .dock-spot {
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    opacity: 0.55;
-  }
-
-  .dock-shelf .dock-rim,
-  .dock-shelf[data-hover] .dock-rim {
-    opacity: 0;
-  }
-}
-
-/* Nada pode passar o mouse (toque puro): não há luz para seguir. */
-@media (any-hover: none) {
-  .dock-shelf .dock-spot,
-  .dock-shelf .dock-rim {
-    display: none;
-  }
-}
-
-/* --- ícone --- */
 .dock-icon {
-  --_dock-accent: var(--dock-accent, var(--brand));
-  --_dock-ease: var(--ease-out);
-
   position: relative;
-  z-index: 1;
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px; /* repouso; dock.js sobrescreve em linha enquanto o ponteiro está perto */
+  width: 40px; /* repouso; dock.js sobrescreve em linha */
   height: 40px;
-  aspect-ratio: 1;
-  border-radius: 30%;
-  /* O glifo do ícone mede metade da largura da caixa (`cqw`), então cresce junto com a animação de
-     largura do CSS, sem JS escrever o tamanho da fonte a cada quadro. */
-  container-type: inline-size;
+  container-type: inline-size; /* o glifo cresce junto com o círculo (`cqw`) */
 }
 
-.dock-icon[data-dock-active] {
-  z-index: 3;
-}
+.dock-icon[data-dock-active] { z-index: 3; }
 
-/* A telha: um quadrado arredondado, iluminado por cima, com fio de luz na borda. */
 .dock-tile {
-  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
   padding: 0;
-  border-radius: 30%;
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  background: linear-gradient(to bottom, #ffffff, var(--surface-3));
-  color: var(--text-2);
-  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 0, 0, 0.06);
-  outline: none;
-}
-
-:root[data-theme="dark"] .dock-tile {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: linear-gradient(to bottom, var(--surface-3), var(--surface));
-  color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-.dock-tile i {
-  font-size: 50cqw;
-  line-height: 1;
-  display: block;
-}
-
-.dock-tile:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-/* A página em que você está: telha cheia na cor da marca. */
-.dock-tile.is-active {
-  color: #fff;
-  border-color: color-mix(in srgb, var(--brand) 70%, black);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--brand) 80%, white), var(--brand));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 4px 12px -4px color-mix(in srgb, var(--brand) 70%, transparent);
-}
-
-:root[data-theme="dark"] .dock-tile.is-active {
-  color: #fff;
-  border-color: color-mix(in srgb, var(--brand) 60%, white 10%);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--brand) 85%, white), var(--brand));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 4px 14px -4px color-mix(in srgb, var(--brand) 80%, transparent);
-}
-
-/* Bolinha-indicador: abaixo do ícone sob o ponteiro. Escondida até ele ser o ícone sob o mouse. */
-.dock-icon::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 4px);
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 9999px;
-  background: var(--_dock-accent);
-  opacity: 0;
-  pointer-events: none;
-}
-
-:root[data-theme="dark"] .dock-icon::before {
-  background: color-mix(in oklab, var(--_dock-accent) 45%, white);
-  box-shadow: 0 0 6px 1px color-mix(in oklab, var(--_dock-accent) 55%, transparent);
-}
-
-.dock-icon[data-dock-active]::before {
-  opacity: 1;
-}
-
-/* Reflexo no chão: elipse suave sob o ícone — sombra de contato no claro, brilho tênue no escuro.
-   Dimensionada em %, então cresce junto com o ícone ampliado. */
-.dock-shelf[data-reflection] .dock-icon::after {
-  content: "";
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  top: calc(100% - 4px);
-  height: 22%;
+  border: 0;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.22), transparent);
-  filter: blur(3px);
-  opacity: 0.7;
-  z-index: -1;
-  pointer-events: none;
+  background: #18181b;
+  color: #fafafa;
+  outline: none;
+  cursor: pointer;
 }
 
-:root[data-theme="dark"] .dock-shelf[data-reflection] .dock-icon::after {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--_dock-accent) 26%, transparent),
-    transparent
-  );
-}
+:root[data-theme="dark"] .dock-tile { background: #fafafa; color: #18181b; }
 
-.dock-shelf[data-reflection] .dock-icon[data-dock-active]::after {
-  opacity: 1;
-}
+/* 22px em repouso, 33px com o círculo em 80px, como no original */
+.dock-tile i { display: block; line-height: 1; font-size: calc(11px + 27.5cqw); }
+
+.dock-tile:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* a página em que você está (o original não marca; aqui é preciso) */
+.dock-tile.is-active,
+:root[data-theme="dark"] .dock-tile.is-active { background: var(--brand); color: #fff; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .dock-icon {
-    transition:
-      width 180ms var(--_dock-ease),
-      height 180ms var(--_dock-ease);
-  }
-
-  .dock-icon::before,
-  .dock-shelf[data-reflection] .dock-icon::after {
-    transition: opacity 180ms var(--_dock-ease);
-  }
-
-  .dock-label {
-    transition: opacity 140ms var(--_dock-ease), transform 140ms var(--_dock-ease);
-  }
+  .dock-label { transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out); }
 }
 
 /* Rótulo: o dock só tem ícones, então o nome (e o atalho) aparece acima do ícone sob o ponteiro
@@ -6609,3 +6346,98 @@ th[aria-sort="descending"] .maba-th i {
 @keyframes codigo-digito { from { transform: scale(.92); } }
 @keyframes codigo-erro { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .codigo__casas, .codigo__casas span { animation: none !important; } }
+
+/* ============ Estrutura enxuta: uma linha por demanda, ações só no mouse ============ */
+#view-pastas .filters { padding: 0; border: 0; background: none; box-shadow: none; }
+#view-pastas .filters__search--linha { flex: 1 1 0; }
+.filters__botao { flex: none; }
+.filters__total { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--brand); color: var(--text-on-brand); font-size: 11px; line-height: 18px; }
+.filters__total.hidden { display: none; }
+.filters__painel { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters__painel.hidden { display: none; }
+
+#view-pastas .folder__body { padding: 0; gap: 0; background: none; }
+#view-pastas .project { border: 0; border-radius: 0; }
+#view-pastas .project + .project { border-top: 1px solid var(--border-soft); }
+#view-pastas .project__head { padding-left: 24px; }
+.project__conta { margin-right: auto; font-size: 12px; color: var(--text-3); }
+
+#view-pastas .task { align-items: center; gap: 10px; min-height: 40px; padding: 4px 14px 4px 36px; border-left: 0; }
+#view-pastas .task__body { flex-direction: row; align-items: center; gap: 12px; overflow: hidden; white-space: nowrap; }
+#view-pastas .task__body > .badge { flex: none; }
+#view-pastas .task__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.task__extra { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); }
+.task__dono { display: flex; flex: none; justify-content: center; width: 24px; }
+.task__prazo { display: inline-flex; flex: none; justify-content: flex-end; align-items: center; gap: 4px; width: 76px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.task__prazo.is-atrasado { color: var(--red); font-weight: 600; }
+.task__prazo.is-perto { color: var(--text); font-weight: 600; }
+
+@media (hover: hover) {
+  #view-pastas .task__actions,
+  #view-pastas .project__actions,
+  #view-pastas .folder__actions > :not(.is-on) { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+  #view-pastas .task:hover .task__actions,
+  #view-pastas .task:focus-within .task__actions,
+  #view-pastas .project__head:hover .project__actions,
+  #view-pastas .project__head:focus-within .project__actions,
+  #view-pastas .folder__head:hover .folder__actions > *,
+  #view-pastas .folder__head:focus-within .folder__actions > * { opacity: 1; }
+}
+
+/* ============ Estrutura: menu de projetos + painel por urgência ============ */
+.estrutura { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 14px; align-items: start; padding-bottom: 90px; }
+.estrutura__menu, .estrutura__painel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.estrutura__menu { position: sticky; top: 8px; max-height: calc(100vh - 190px); overflow-y: auto; padding: 6px; }
+/* menu em árvore (porte do "Sidebar sub-menu" de xevrion) */
+.grupo__topo.is-collapsed .folder__caret { transform: rotate(-90deg); }
+.arv { padding: 14px 8px 14px 12px; }
+.arv__trilho { position: relative; padding-left: 14px; }
+.arv__trilho::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--border); }
+.arv__barra { position: absolute; top: 10px; left: -1px; width: 3px; height: 24px; border-radius: 3px; transition: transform .35s cubic-bezier(.3, 1.2, .5, 1), background-color .2s, opacity .2s; }
+.arv__topo { display: flex; align-items: center; height: 44px; }
+.arv__titulo { flex: 1; min-width: 0; height: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 15px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: color .2s ease-out; }
+.arv__titulo:hover { color: var(--text); }
+.arv__secao.is-aberta .arv__titulo { color: var(--text); font-weight: 600; }
+.arv__acoes { display: none; align-items: center; }
+.arv__acoes .icon-btn { width: 26px; height: 26px; }
+.arv__topo:hover .arv__acoes, .arv__topo:focus-within .arv__acoes { display: flex; }
+@media (hover: none) { .arv__secao.is-aberta .arv__acoes { display: flex; } }
+.arv__dobra { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s cubic-bezier(.23, 1, .32, 1), opacity .32s cubic-bezier(.23, 1, .32, 1); }
+.arv__secao.is-aberta .arv__dobra { grid-template-rows: 1fr; opacity: 1; }
+.arv__galhos { position: relative; min-height: 0; overflow: hidden; }
+.arv__galhos svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.arv__galhos path { fill: none; stroke-width: 1.25; stroke-linecap: round; }
+.arv__linha { stroke: var(--border-strong); }
+.arv__aceso { stroke: var(--tom); stroke-dasharray: 1; transition: d .35s cubic-bezier(.3, 1.2, .5, 1), opacity .2s; }
+.arv__galhos ul { margin: 0; padding: 0 0 8px; list-style: none; }
+.arv__item { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 6px 0 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: color .15s ease-out; }
+.arv__item:hover { color: var(--text); }
+.arv__item.is-on { color: var(--text); font-weight: 600; }
+.arv__item i { flex: none; font-size: 17px; }
+.arv__item.is-on i { color: var(--tom); }
+.arv__nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arv__conta { font-size: 11.5px; }
+.arv__conta.is-atrasado { color: var(--red); font-weight: 700; }
+:root[data-theme="dark"] .arv__secao { --tom-claro: color-mix(in srgb, var(--tom) 65%, #fff); }
+:root[data-theme="dark"] .arv__aceso { stroke: var(--tom-claro); }
+:root[data-theme="dark"] .arv__item.is-on i { color: var(--tom-claro); }
+/* cada projeto assenta um depois do outro quando a pasta abre */
+.arv__secao.is-aberta li { animation: arv-item .28s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.05s + var(--i) * .04s); }
+.arv__secao.is-aberta .arv__aceso { animation: arv-traco .4s cubic-bezier(.23, 1, .32, 1) .08s both; }
+@keyframes arv-item { from { opacity: 0; transform: translateY(-4px); filter: blur(4px); } }
+@keyframes arv-traco { from { stroke-dashoffset: 1; } }
+.arv.is-montando * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .arv * { animation: none !important; transition: none !important; } }
+
+.estrutura__painel { min-width: 0; padding-bottom: 8px; }
+.painel__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); }
+.painel__nome p { font-size: 11.5px; color: var(--text-3); }
+.painel__nome h3 { font-size: 17px; font-weight: 640; letter-spacing: -.015em; }
+.painel__nome h3 span { font-size: 12px; font-weight: 500; color: var(--text-3); }
+.painel__acoes { display: flex; align-items: center; gap: 4px; }
+.grupo__topo { display: flex; align-items: center; gap: 7px; width: 100%; padding: 14px 14px 6px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 640; cursor: pointer; text-align: left; }
+.grupo--atrasadas .grupo__topo { color: var(--red); }
+.grupo__conta { font-weight: 500; color: var(--text-3); }
+#view-pastas .grupo__lista .task { padding-left: 14px; border-bottom: 0; border-top: 1px solid var(--border-soft); }
+.painel__ocultas { margin: 10px 14px 4px; }
+@media (max-width: 800px) { .estrutura { grid-template-columns: minmax(0, 1fr); } .estrutura__menu { position: static; max-height: 240px; } }
